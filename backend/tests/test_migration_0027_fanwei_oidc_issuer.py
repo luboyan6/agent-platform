@@ -61,7 +61,7 @@ def test_both_published_heads_upgrade_without_losing_users(tmp_path, previous_he
         for _ in range(2):
             upgrade("head")
             with engine.connect() as conn:
-                assert conn.execute(sa.text("SELECT version_num FROM alembic_version")).scalar_one() == "0053_merge_develop_main"
+                assert conn.execute(sa.text("SELECT version_num FROM alembic_version")).scalar_one() == "0058_merge_develop_main"
                 assert conn.execute(sa.text("SELECT email FROM users WHERE id='merge-user'")).scalar_one() == "merge@example.test"
                 inspector = sa.inspect(conn)
                 assert "oauth_issuer" in {column["name"] for column in inspector.get_columns("users")}

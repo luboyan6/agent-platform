@@ -86,7 +86,7 @@ class OIDCValidationError(OIDCError):
 
 
 class OIDCUserInfoMismatch(OIDCError):
-    """UserInfo sub does not match ID token sub."""
+    """UserInfo sub is missing or does not match ID token sub."""
 
 
 def _json_object(resp: httpx.Response, what: str) -> dict[str, Any]:
@@ -278,12 +278,7 @@ class OIDCService:
             resp = await self._http.post(metadata.token_endpoint, data=data, headers=headers)
             resp.raise_for_status()
         except httpx.HTTPStatusError as exc:
-            body = "unknown"
-            try:
-                body = exc.response.text[:200]
-            except Exception:
-                pass
-            raise OIDCError(f"Token exchange failed: HTTP {exc.response.status_code} — {body}") from exc
+            raise OIDCError(f"Token exchange failed: HTTP {exc.response.status_code}") from exc
         except httpx.RequestError as exc:
             raise OIDCError(f"Token exchange failed: {exc}") from exc
         return _json_object(resp, "Token response")
@@ -439,8 +434,12 @@ class OIDCService:
     ) -> dict[str, Any]:
         """Fetch userinfo from the UserInfo endpoint.
 
-        Validates that the ``sub`` claim matches ``expected_sub``
-        (from the ID token) to prevent userinfo injection.
+        The response is returned only when its ``sub`` equals ``expected_sub``
+        (from the ID token). OIDC Core 5.3.2 requires that check, and a
+        response without a ``sub`` cannot be tied to this login, so it raises
+        ``OIDCUserInfoMismatch`` too instead of overriding the ID token claims.
+        Fanwei's nonstandard profile may omit ``sub``; its supplemental fields
+        are handled separately and never replace the verified identity.
         """
         if not metadata.userinfo_endpoint:
             return {}
@@ -462,7 +461,16 @@ class OIDCService:
             raise OIDCError(f"UserInfo fetch failed: {exc}") from exc
         userinfo = _json_object(resp, "UserInfo response")
 
-        if userinfo.get("sub") and userinfo["sub"] != expected_sub:
+        sub = userinfo.get("sub")
+        # Fanwei's profile is not a standard UserInfo document; its optional
+        # subject is checked when the profile is normalized against the ID token.
+        if adapter == "fanwei_e10" and sub is None:
+            return userinfo
+        if sub is None or sub == "":
+            raise OIDCUserInfoMismatch("UserInfo response has no sub claim")
+        if not isinstance(sub, str):
+            raise OIDCUserInfoMismatch(f"UserInfo sub claim is not a string ({type(sub).__name__})")
+        if sub != expected_sub:
             raise OIDCUserInfoMismatch("UserInfo sub does not match ID token sub")
 
         return userinfo
@@ -530,6 +538,10 @@ class OIDCService:
                     adapter=adapter,
                     transport=userinfo_token_transport,
                 )
+            except OIDCUserInfoMismatch as exc:
+                if adapter == "fanwei_e10":
+                    raise
+                logger.warning("OIDC userinfo rejected: %s; continuing with ID token", exc)
             except OIDCError:
                 if adapter == "fanwei_e10":
                     raise

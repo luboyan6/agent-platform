@@ -55,7 +55,7 @@ request identity to `runs`; old Gateways ignore the column, so resume digests
 never enter public `kwargs_json`. Both revisions leave the bootstrap
 forward-compat floor unchanged.
 
-`0045_completed_run_evidence` → `0046_skill_mutations` → `0047_mcp_oauth_tokens` → `0048_extension_execution_leases`, then `0049_run_inputs` and `0049_run_producer_fencing` → `0050_history_seed_authority`, joined by `0051_merge_run_inputs_fencing` → `0052_batch_continuation`. Both histories join at the DDL-free `0053_merge_develop_main` (current head).
+`0045_completed_run_evidence` → `0046_skill_mutations` → `0047_mcp_oauth_tokens` → `0048_extension_execution_leases`, then `0049_run_inputs` and `0049_run_producer_fencing` → `0050_history_seed_authority`, joined by `0051_merge_run_inputs_fencing` → `0052_batch_continuation`. Both histories join at the DDL-free `0053_merge_develop_main`. The upstream `0057_coordination_workers` and develop heads join at the DDL-free `0058_merge_develop_main` (current head).
 The preference revision uses an owner/key table with a cascading users FK;
 project documents use an owner-scoped shelf. MCP lease tokens, batch evidence,
 and run-idempotency identity add nullable columns without historical backfill or

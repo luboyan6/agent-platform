@@ -4164,6 +4164,9 @@ See [backend/docs/TUI.md](backend/docs/TUI.md) for the full guide.
 
 ## Documentation
 
+Up-to-date topic guides include [conversation sharing](docs/guide/sharing.md), [DeepSeek web search](backend/docs/CONFIGURATION.md#deepseek-web-search), and the [boxd sandbox provider](backend/packages/harness/deerflow/community/boxd_sandbox/README.md).
+
+
 - [Contributing Guide](CONTRIBUTING.md) - Development environment setup and workflow
 - [Configuration Guide](backend/docs/CONFIGURATION.md) - Setup and configuration instructions
 - [Architecture Overview](backend/CLAUDE.md) - Technical architecture details

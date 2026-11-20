@@ -243,3 +243,5 @@ See `docs/` directory for detailed documentation:
 - [PATH_EXAMPLES.md](docs/PATH_EXAMPLES.md) - Path types and usage
 - [summarization.md](docs/summarization.md) - Context summarization
 - [plan_mode_usage.md](docs/plan_mode_usage.md) - Plan mode with TodoList
+
+Tool approval pauses and tool results require usable, unique tool-call IDs; see [run interaction policy](docs/RUN_INTERACTION_POLICY.md#hitl-tool-approval).

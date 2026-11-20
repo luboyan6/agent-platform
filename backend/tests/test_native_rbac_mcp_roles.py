@@ -93,9 +93,9 @@ def test_shared_catalog_is_not_mutated_between_roles(config, catalog):
     assert [tool.metadata for tool in catalog] == metadata
 
 
-def test_plain_mcp_connection_needs_no_credential_interceptors():
+def test_plain_mcp_connection_keeps_agent_auth_change_guard():
     config = ExtensionsConfig(mcp_servers={"plain": McpServerConfig(type="http", url="http://localhost/mcp")})
-    assert build_mcp_tool_interceptors(config) == []
+    assert len(build_mcp_tool_interceptors(config)) == 1
 
 
 @pytest.mark.parametrize("model", [McpServerConfig, McpServerConfigResponse])

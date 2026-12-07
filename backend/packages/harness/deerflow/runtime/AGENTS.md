@@ -98,3 +98,6 @@ make test-blocking-io
 - **Retry the goal evaluator only for a malformed verdict** from a normal model
   completion. Other failures are final.
 - **A truncated workspace snapshot cannot prove that a file is absent.**
+- **Mirror remote outputs before delivery verification.** The active provider's
+  owner/thread-scoped `sync_outputs_async` runs before the output diff. Release
+  remains the cleanup fence; its later mirror cannot prove earlier delivery.

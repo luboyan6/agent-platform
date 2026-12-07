@@ -6,7 +6,12 @@ using the synchronous Python SDK behind DeerFlow's `Sandbox` and
 
 ## Installation and configuration
 
-Install the optional SDK, then select the provider:
+The local launcher auto-detects the `opensandbox` extra from `sandbox.use`.
+If `.env` sets `UV_EXTRAS`, include `opensandbox` in that explicit override
+(for example `UV_EXTRAS=postgres,opensandbox`), otherwise startup's exact
+`uv sync` removes a manually installed SDK. For a checkout, install with
+`cd backend && uv sync --locked --extra opensandbox` (add any other required
+extras). For a standalone harness installation:
 
 ```bash
 pip install "deerflow-harness[opensandbox]"
@@ -71,6 +76,9 @@ that itself starts with `$` reaches the sandbox intact.
 
 The provider derives a stable local ID from `(user_id, thread_id)`. A released
 sandbox enters an in-process warm pool and only the same scope may reclaim it.
+The run mirrors active outputs before verifying artifact delivery, without
+releasing the sandbox. This includes reports generated remotely after a plugin
+has already saved its source file on the host.
 Before parking a user/thread-scoped sandbox, the provider copies regular files
 from `/mnt/user-data/outputs` to that owner's local thread outputs directory.
 This makes generated artifacts available to Gateway previews and downloads after
@@ -116,6 +124,14 @@ the caller supplies no timeout and extend the renewal horizon when necessary.
 Operations are serialized per remote so a shorter renewal cannot overwrite the
 horizon of an in-flight long command.
 Setting `sandbox_timeout: 0` selects explicit-cleanup mode and disables renewal.
+
+Agent skill policies are enforced by uploading the thread's prepared skill
+projection before model/tool execution. Each synchronization replaces the previous
+remote skills tree, including on warm reuse, so a narrower policy removes old
+skills. Subagents inherit the lead's view. The transfer includes only regular
+files (no symlinks), preserves executable bits, and fails the run on transfer
+errors or limits (2,000 files / 64 MiB uncompressed). The image must provide
+`tar`, `mkdir`, `mv`, and `rm`. The configured `skills.container_path` is honored.
 
 The full DeerFlow surface is implemented:
 

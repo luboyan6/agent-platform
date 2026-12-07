@@ -51,6 +51,9 @@ Windows. The portable string assertions do not replace it.
   after that skip their own SIGTERM and SIGINT handlers.
 - **Cancellation.** Signal the managed shell before you drain a cancelled command,
   and stop only the processes that belong to the lease owner.
+- **Output evidence precedes release.** Upload-based providers implement
+  `sync_outputs` for the active owner/thread without releasing the client;
+  `sync_outputs_async` drains that work before the run scans deliverable files.
 
 ## Security
 

@@ -10,6 +10,7 @@ import math
 import os
 import shlex
 import stat
+import tarfile
 import tempfile
 import threading
 import time
@@ -23,6 +24,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 from deerflow.config import get_app_config
+from deerflow.constants import DEFAULT_SKILLS_CONTAINER_PATH
 from deerflow.sandbox.acquire_serialization import AcquireSerializer, AcquireSerializerClosed
 from deerflow.sandbox.identity import derive_sandbox_scope_token
 from deerflow.sandbox.sandbox import Sandbox, _validate_extra_env
@@ -32,6 +34,7 @@ from ..warm_pool_lifecycle import WarmPoolLifecycleMixin
 from .sandbox import _MAX_DOWNLOAD_SIZE, OpenSandboxSandbox, execution_stdout, format_execution
 
 if TYPE_CHECKING:
+    from deerflow.skills.projection import SkillProjectionPaths
     from opensandbox.config.connection_sync import ConnectionConfigSync
     from opensandbox.models.execd import RunCommandOpts
     from opensandbox.sync import SandboxSync
@@ -80,7 +83,10 @@ def _import_sdk() -> tuple[type[SandboxSync], type[ConnectionConfigSync], type[R
 class OpenSandboxProvider(WarmPoolLifecycleMixin[OpenSandboxSandbox], SandboxProvider):
     """Create one OpenSandbox environment per effective user/thread scope."""
 
+    supports_agent_skill_isolation = True
     uses_thread_data_mounts = False
+    _MAX_SKILL_FILES = 2000
+    _MAX_SKILL_BYTES = 64 * 1024 * 1024
     needs_upload_permission_adjustment = True
     _idle_checker_thread_name = "opensandbox-idle-reaper"
     _MAX_SYNC_FILES = 2000
@@ -113,7 +119,8 @@ class OpenSandboxProvider(WarmPoolLifecycleMixin[OpenSandboxSandbox], SandboxPro
         return resolved
 
     def _load_config(self) -> dict[str, Any]:
-        sandbox_config = get_app_config().sandbox
+        app_config = get_app_config()
+        sandbox_config = app_config.sandbox
 
         def option(name: str) -> Any:
             return getattr(sandbox_config, name, None)
@@ -170,6 +177,7 @@ class OpenSandboxProvider(WarmPoolLifecycleMixin[OpenSandboxSandbox], SandboxPro
         if not math.isfinite(sandbox_timeout) or sandbox_timeout < 0:
             raise ValueError("sandbox.sandbox_timeout must be non-negative")
         return {
+            "skills_container_path": getattr(getattr(app_config, "skills", None), "container_path", DEFAULT_SKILLS_CONTAINER_PATH),
             "api_key": api_key,
             "domain": domain,
             "protocol": protocol,
@@ -377,6 +385,80 @@ class OpenSandboxProvider(WarmPoolLifecycleMixin[OpenSandboxSandbox], SandboxPro
             on_terminal_failure=self._invalidate_sandbox,
         )
 
+    def sync_agent_skills(
+        self,
+        sandbox_id: str,
+        *,
+        thread_id: str,
+        user_id: str,
+        projection: SkillProjectionPaths,
+    ) -> None:
+        """Replace the scoped remote skill tree before the model can use tools."""
+        with self._acquire_serializer.hold(sandbox_id):
+            with self._lock:
+                sandbox = self._sandboxes.get(sandbox_id)
+                owner = self._thread_sandboxes.get(self._thread_key(thread_id, user_id))
+            if sandbox is None or owner != sandbox_id:
+                raise RuntimeError("OpenSandbox skill synchronization identity mismatch or sandbox unavailable")
+            try:
+                self._upload_skills(sandbox, projection)
+            except Exception:
+                # A failed transfer may leave a readable archive or staging tree.
+                # Never park that machine for a later, narrower Agent policy.
+                self._invalidate_sandbox(sandbox_id, "skill synchronization failed")
+                raise
+
+    def _upload_skills(self, sandbox: OpenSandboxSandbox, projection: SkillProjectionPaths) -> None:
+        # Package only the prepared projection, never the source skill store.
+        # Preflight the entire payload before touching the previous remote view.
+        files = total_bytes = 0
+        with tempfile.TemporaryFile() as spool:
+            with tarfile.open(fileobj=spool, mode="w:gz") as archive:
+                for category in ("public", "custom", "legacy", "integrations"):
+                    source = Path(getattr(projection, category))
+                    if any(part.is_symlink() for part in (source, *source.parents)):
+                        raise ValueError("Refusing symlinked skill projection root")
+                    directory = tarfile.TarInfo(category)
+                    directory.type = tarfile.DIRTYPE
+                    directory.mode = 0o755
+                    archive.addfile(directory)
+                    if not source.exists():
+                        continue
+
+                    def scan_error(error: OSError) -> None:
+                        raise error
+
+                    for parent, dirs, names in os.walk(source, followlinks=False, onerror=scan_error):
+                        base = Path(parent)
+                        dirs[:] = sorted(name for name in dirs if not (base / name).is_symlink())
+                        for name in sorted(names):
+                            path = base / name
+                            st = path.lstat()
+                            if not stat.S_ISREG(st.st_mode):
+                                continue
+                            files += 1
+                            total_bytes += st.st_size
+                            if files > self._MAX_SKILL_FILES or total_bytes > self._MAX_SKILL_BYTES:
+                                raise RuntimeError("OpenSandbox skill projection exceeds upload limit")
+                            info = tarfile.TarInfo(f"{category}/{path.relative_to(source).as_posix()}")
+                            info.size = st.st_size
+                            info.mode = st.st_mode & 0o755
+                            with path.open("rb") as handle:
+                                archive.addfile(info, handle)
+            spool.seek(0)
+            remote_tar = f"/tmp/deerflow-skills-{uuid.uuid4().hex}.tar.gz"
+            sandbox.update_file(remote_tar, spool.read())
+        root_path = self._config["skills_container_path"]
+        root = shlex.quote(root_path)
+        stage = shlex.quote(f"{root_path}.staging-{uuid.uuid4().hex}")
+        remote = shlex.quote(remote_tar)
+        # Extract into a fresh directory, so old symlinks cannot redirect writes.
+        # The lifecycle serializer prevents acquire/release from seeing a partial view.
+        command = f"set -e; trap 'rm -f -- {remote}' EXIT; mkdir -p -- {shlex.quote(str(PurePosixPath(root_path).parent))}; mkdir -- {stage}; tar -xzf {remote} -C {stage} --no-same-owner; rm -rf -- {root}; mv -- {stage} {root}"
+        result = sandbox._run(command, timeout=120)
+        if getattr(result, "exit_code", None) != 0:
+            raise RuntimeError("OpenSandbox skill synchronization failed: " + format_execution(result))
+
     def _reclaim_warm_pool(self, sandbox_id: str) -> str | None:
         with self._lock:
             warm_entry = self._warm_pool.get(sandbox_id)
@@ -400,6 +482,15 @@ class OpenSandboxProvider(WarmPoolLifecycleMixin[OpenSandboxSandbox], SandboxPro
     def get(self, sandbox_id: str) -> Sandbox | None:
         with self._lock:
             return self._sandboxes.get(sandbox_id)
+
+    def sync_outputs(self, sandbox_id: str, *, thread_id: str, user_id: str) -> None:
+        with self._acquire_serializer.hold(sandbox_id):
+            with self._lock:
+                sandbox = self._sandboxes.get(sandbox_id)
+                owner = self._thread_sandboxes.get(self._thread_key(thread_id, user_id))
+            if sandbox is None or owner != sandbox_id:
+                raise ValueError("Output synchronization requires the current user/thread sandbox")
+            self._sync_outputs_to_host(sandbox, thread_id=thread_id, user_id=user_id)
 
     def release(self, sandbox_id: str) -> None:
         # Same scope lock as acquire: no next turn may reuse a client while its

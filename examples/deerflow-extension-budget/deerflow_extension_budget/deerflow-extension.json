@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "business.budget",
+  "locales": {
+    "zh-CN": {
+      "title": "预算对话分析",
+      "description": "通过 Agent 对话查询、筛选、精确排序及逐科目核对，直接回答中文结果，无独立预算页面。",
+      "usage": [
+        {
+          "title": "直接提出预算问题",
+          "description": "说明单位全称及实际计划期间，由 Agent 组织获准工具查询。"
+        },
+        {
+          "title": "分析与继续查询",
+          "description": "用对话表达非零筛选、剩余额度排序、前十项、继续、流水或审批；工具按用户与对话保存独立进度。"
+        },
+        {
+          "title": "报告与范围",
+          "description": "排名仅覆盖当前计划完整目标明细，单位指标暂不汇总；完整报告复用 budget-analysis 及对话附件。"
+        }
+      ],
+      "requirements": [
+        "部署管理员安装并启用预算扩展及兼容宿主，原预算 MCP 角色准入保持有效。",
+        "用户与当前对话绑定缓存，10 分钟过期，OA 不保证跨查询一致快照。"
+      ]
+    },
+    "en-US": {
+      "title": "Budget conversation analysis",
+      "description": "Ask the Agent for Chinese budget answers with exact filtering, sorting and subject comparisons.",
+      "usage": [
+        {
+          "title": "Ask a budget question",
+          "description": "Provide the exact organization and plan dates; the Agent uses admitted tools."
+        },
+        {
+          "title": "Analyze and continue",
+          "description": "Request nonzero subjects, remaining-quota rankings, more rows, flows or approvals in chat. Continuations are owner- and thread-bound."
+        },
+        {
+          "title": "Reports and scope",
+          "description": "Rankings cover only the current complete plan. Unit aggregates remain disabled; full reports use budget-analysis and existing chat attachments."
+        }
+      ],
+      "requirements": [
+        "An administrator must install the extension and compatible host; native budget MCP admission remains mandatory.",
+        "Owner- and thread-bound cached results expire after ten minutes; OA queries do not guarantee a shared snapshot."
+      ]
+    }
+  }
+}

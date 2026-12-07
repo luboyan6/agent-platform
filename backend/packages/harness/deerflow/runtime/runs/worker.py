@@ -455,10 +455,20 @@ async def _produced_output_paths(
     thread_id: str,
     user_id: str | None,
     extra_excluded_dir_names: frozenset[str] | None = None,
+    sandbox_context: dict[str, Any] | None = None,
 ) -> list[str]:
     """Detect regular output files created or modified by this run."""
     if before is None:
         return []
+    sandbox_id = sandbox_context.get("sandbox_id") if isinstance(sandbox_context, dict) else None
+    if isinstance(sandbox_id, str) and sandbox_id and user_id:
+        from deerflow.sandbox.sandbox_provider import get_initialized_sandbox_provider
+
+        provider = get_initialized_sandbox_provider()
+        if provider is not None:
+            # Release mirrors remote outputs too, but occurs after terminal
+            # delivery verification and cannot supply its filesystem evidence.
+            await provider.sync_outputs_async(sandbox_id, thread_id=thread_id, user_id=user_id)
     try:
         after = await capture_workspace_snapshot(thread_id, user_id=user_id, include_text=False, extra_excluded_dir_names=extra_excluded_dir_names)
         return get_changed_output_paths(before, after)
@@ -1933,6 +1943,7 @@ async def run_agent(
                     thread_id=thread_id,
                     user_id=workspace_changes_user_id,
                     extra_excluded_dir_names=workspace_excluded_dir_names,
+                    sandbox_context=runtime_ctx,
                 )
                 delivery_content = _delivery_content_with_outputs(
                     journal.get_delivery_content() if journal is not None else _empty_delivery_content(),
@@ -1985,6 +1996,7 @@ async def run_agent(
                 thread_id=thread_id,
                 user_id=workspace_changes_user_id,
                 extra_excluded_dir_names=workspace_excluded_dir_names,
+                sandbox_context=runtime_ctx,
             )
             delivery_content = _delivery_content_with_outputs(
                 journal.get_delivery_content() if journal is not None else _empty_delivery_content(),
@@ -2135,7 +2147,9 @@ async def run_agent(
 
                     if delivery_content is None:
                         if produced_output_paths is None:
-                            produced_output_paths = await _produced_output_paths(pre_run_workspace_snapshot, thread_id=thread_id, user_id=workspace_changes_user_id, extra_excluded_dir_names=workspace_excluded_dir_names)
+                            produced_output_paths = await _produced_output_paths(
+                                pre_run_workspace_snapshot, thread_id=thread_id, user_id=workspace_changes_user_id, extra_excluded_dir_names=workspace_excluded_dir_names, sandbox_context=runtime_ctx
+                            )
                         delivery_content = _delivery_content_with_outputs(journal.get_delivery_content(), produced_output_paths, pre_run_snapshot=pre_run_workspace_snapshot)
                     receipt_persisted = await _persist_delivery_receipt(event_store, thread_id=thread_id, run_id=run_id, content=delivery_content)
                     if produced_output_paths and record.status == RunStatus.success and not receipt_persisted:

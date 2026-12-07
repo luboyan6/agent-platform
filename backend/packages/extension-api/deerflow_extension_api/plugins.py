@@ -13,7 +13,19 @@ from typing import Any, Literal
 
 from deerflow_extension_api.agent_runs import AgentRuns
 from deerflow_extension_api.auth import ExtensionPrincipal
+from deerflow_extension_api.mcp import ReadOnlyMCPTools
+from deerflow_extension_api.output_files import OutputFiles
 from deerflow_extension_api.settings import FrontendBinding, SettingsContribution, SettingsField, SettingValue
+
+
+class PluginActionError(Exception):
+    """An intentionally user-visible business error from trusted extension code."""
+
+    def __init__(self, message: str, status_code: int = 422):
+        if type(status_code) is not int or not 400 <= status_code <= 599:
+            raise ValueError("Invalid plugin error status")
+        super().__init__(message)
+        self.status_code = status_code
 
 
 @dataclass(frozen=True)
@@ -23,6 +35,7 @@ class ActionContext:
     agent_runs: AgentRuns | None = field(default=None, kw_only=True)
     # Host-stamped browser session; model tools and other callers default closed.
     interaction: Literal["session", "other"] = field(default="other", kw_only=True)
+    readonly_mcp: ReadOnlyMCPTools | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -42,6 +55,7 @@ class ToolContext(ActionContext):
     thread_id: str | None
     # Host-stamped execution identity, never supplied by tool arguments.
     run_id: str | None = field(default=None, kw_only=True)
+    output_files: OutputFiles | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -110,11 +124,14 @@ class PluginContribution:
     backend: tuple[BackendAction, ...] = ()
     api_version: int = 1
     tools: tuple[ModelTool, ...] = ()
+    # Exact (configured server, unprefixed tool) pairs; never browser-supplied.
+    readonly_mcp_tools: tuple[tuple[str, str], ...] = field(default=(), kw_only=True)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "fields", tuple(self.fields))
         object.__setattr__(self, "backend", tuple(self.backend))
         object.__setattr__(self, "tools", tuple(self.tools))
+        object.__setattr__(self, "readonly_mcp_tools", tuple(tuple(pair) for pair in self.readonly_mcp_tools))
 
     def settings_contribution(self) -> SettingsContribution:
         return SettingsContribution(

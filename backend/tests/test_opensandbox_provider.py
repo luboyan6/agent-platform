@@ -573,6 +573,19 @@ def output_sync_provider(monkeypatch, tmp_path):
     provider.shutdown()
 
 
+def test_explicit_output_sync_keeps_active_scope_and_rejects_other_owners(output_sync_provider):
+    provider, remote, sandbox_id, outputs = output_sync_provider
+    remote.file_data["/mnt/user-data/outputs/report.md"] = b"complete report"
+    for thread, owner in (("other-thread", "owner"), ("thread", "other-owner")):
+        with pytest.raises(ValueError, match="current user/thread sandbox"):
+            provider.sync_outputs(sandbox_id, thread_id=thread, user_id=owner)
+    assert not (outputs / "report.md").exists()
+    provider.sync_outputs(sandbox_id, thread_id="thread", user_id="owner")
+    assert (outputs / "report.md").read_bytes() == b"complete report"
+    assert provider.get(sandbox_id) is not None
+    assert sandbox_id not in provider._warm_pool
+
+
 def test_output_sync_refreshes_existing_content_and_keeps_literal_filename(output_sync_provider):
     provider, remote, sandbox_id, outputs = output_sync_provider
     virtual = "/mnt/user-data/outputs/report # 中文.txt"
@@ -1692,3 +1705,83 @@ def test_remote_grep_reports_single_file_overflow(tmp_path, monkeypatch, entries
 
     assert len(matches) == 50
     assert reported is truncated
+
+
+@pytest.mark.parametrize("container_path", ["skills", "custom skills"])
+def test_agent_skill_projection_replaces_warm_view(monkeypatch, tmp_path, container_path):
+    """Run the actual transfer command locally to check bytes, modes and removal."""
+    import subprocess
+
+    from deerflow.skills.projection import SkillProjectionPaths
+
+    SKILL_CATEGORIES = ("public", "custom", "legacy", "integrations")
+
+    provider, _ = _install(monkeypatch)
+    root = tmp_path / container_path
+    provider._config["skills_container_path"] = str(root)
+    sandbox_id = provider.acquire("thread", user_id="user")
+    sandbox = provider.get(sandbox_id)
+    projection = SkillProjectionPaths(**{category: tmp_path / "projection" / category for category in SKILL_CATEGORIES})
+    for category in SKILL_CATEGORIES:
+        getattr(projection, category).mkdir(parents=True)
+    skill = projection.public / "budget-analysis"
+    skill.mkdir()
+    (skill / "SKILL.md").write_text("预算分析", encoding="utf-8")
+    script = skill / "collect.py"
+    script.write_bytes(b"#!/usr/bin/env python3\nprint('ok')\n")
+    script.chmod(0o755)
+    (skill / "unsafe-link").symlink_to(tmp_path)
+    (root / "public" / "previous-agent").mkdir(parents=True)
+    (root / "public" / "previous-agent" / "SKILL.md").write_text("restricted")
+
+    def upload(path, data):
+        Path(path).write_bytes(data)
+
+    def run(command, **kwargs):
+        result = subprocess.run(command, shell=True, capture_output=True, text=True, check=False)
+        return _execution(stdout=(result.stdout,), stderr=(result.stderr,), exit_code=result.returncode)
+
+    monkeypatch.setattr(sandbox, "update_file", upload)
+    monkeypatch.setattr(sandbox, "_run", run)
+    assert provider.supports_agent_skill_isolation is True
+    provider.sync_agent_skills(sandbox_id, thread_id="thread", user_id="user", projection=projection)
+    assert (root / "public/budget-analysis/SKILL.md").read_text(encoding="utf-8") == "预算分析"
+    assert (root / "public/budget-analysis/collect.py").read_bytes() == script.read_bytes()
+    assert (root / "public/budget-analysis/collect.py").stat().st_mode & 0o111
+    assert not (root / "public/budget-analysis/unsafe-link").exists()
+    assert not (root / "public/previous-agent").exists()
+    script.unlink()
+    (skill / "SKILL.md").unlink()
+    provider.release(sandbox_id)
+    assert provider.acquire("thread", user_id="user") == sandbox_id
+    provider.sync_agent_skills(sandbox_id, thread_id="thread", user_id="user", projection=projection)
+    assert not (root / "public/budget-analysis/SKILL.md").exists()
+    with pytest.raises(RuntimeError, match="identity"):
+        provider.sync_agent_skills(sandbox_id, thread_id="other", user_id="user", projection=projection)
+    provider.shutdown()
+
+
+def test_agent_skill_sync_fails_closed(monkeypatch, tmp_path):
+    from deerflow.skills.projection import SkillProjectionPaths
+
+    SKILL_CATEGORIES = ("public", "custom", "legacy", "integrations")
+
+    provider, sdk = _install(monkeypatch)
+    sandbox_id = provider.acquire("thread", user_id="user")
+    projection = SkillProjectionPaths(**{category: tmp_path / category for category in SKILL_CATEGORIES})
+    projection.public.mkdir()
+    (projection.public / "large").write_bytes(b"12345")
+    monkeypatch.setattr(provider, "_MAX_SKILL_BYTES", 4)
+    with pytest.raises(RuntimeError, match="limit"):
+        provider.sync_agent_skills(sandbox_id, thread_id="thread", user_id="user", projection=projection)
+    assert not sdk.remotes[0].file_data
+    assert sdk.remotes[0].destroy_calls == 1
+    assert provider.get(sandbox_id) is None
+    sandbox_id = provider.acquire("thread", user_id="user")
+    monkeypatch.setattr(provider, "_MAX_SKILL_BYTES", 100)
+    monkeypatch.setattr(provider.get(sandbox_id), "_run", lambda *a, **kw: _execution(exit_code=1))
+    with pytest.raises(RuntimeError, match="skill synchronization failed"):
+        provider.sync_agent_skills(sandbox_id, thread_id="thread", user_id="user", projection=projection)
+    assert provider.get(sandbox_id) is None
+    assert sdk.remotes[-1].destroy_calls == 1
+    provider.shutdown()

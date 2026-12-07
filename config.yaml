@@ -1,0 +1,620 @@
+config_version: 67
+log_level: debug
+logging:
+  enhance:
+    enabled: true
+    format: text
+token_usage:
+  enabled: true
+token_budget:
+  enabled: true
+  max_tokens: 1000000
+  max_input_tokens: null
+  max_output_tokens: null
+  warn_threshold: 0.8
+  hard_stop_threshold: 1.0
+recursion_limit: 100
+max_recursion_limit: 1000
+models:
+- name: DeepSeek-V4.1-Flash-Channel-INT4-w4a8
+  display_name: DeepSeek-V4.1-Flash-1017
+  use: deerflow.models.vllm_provider:VllmChatModel
+  model: DeepSeek-V4.1-Flash-Channel-INT4-w4a8
+  api_key: $GPUSTACK_API_KEY
+  base_url: $GPUSTACK_BASE_URL
+  request_timeout: 600
+  max_retries: 3
+  max_tokens: 131072
+  context_window: 1048576
+  temperature: 1.0
+  supports_thinking: true
+  supports_vision: true
+  supports_reasoning_effort: true
+  when_thinking_enabled:
+    extra_body:
+      chat_template_kwargs:
+        enable_thinking: true
+  when_thinking_disabled:
+    extra_body:
+      chat_template_kwargs:
+        enable_thinking: false
+- name: glm-5.3-flash
+  display_name: GLM-5.3-Flash
+  use: deerflow.models.patched_deepseek:PatchedChatDeepSeek
+  model: glm-5.3-flash
+  api_key: $GLM_API_KEY
+  api_base: $GLM_BASE_URL
+  timeout: 60.0
+  max_retries: 0
+  max_tokens: 131072
+  context_window: 262144
+  temperature: 1.0
+  top_p: 0.95
+  supports_thinking: true
+  supports_vision: true
+  supports_reasoning_effort: false
+  stream_usage: false
+  extra_body:
+    thinking:
+      type: enabled
+      clear_thinking: true
+    tool_stream: true
+tool_groups:
+- name: web
+- name: file:read
+- name: file:write
+- name: bash
+- name: browser
+- name: knowledge
+tools:
+- name: web_search
+  group: web
+  use: deerflow.community.ddg_search.tools:web_search_tool
+  max_results: 5
+- name: web_fetch
+  group: web
+  use: deerflow.community.jina_ai.tools:web_fetch_tool
+  timeout: 20
+  trust_env: true
+- name: image_search
+  group: web
+  use: deerflow.community.image_search.tools:image_search_tool
+  max_results: 5
+- name: ls
+  group: file:read
+  use: deerflow.sandbox.tools:ls_tool
+- name: read_file
+  group: file:read
+  use: deerflow.sandbox.tools:read_file_tool
+- name: glob
+  group: file:read
+  use: deerflow.sandbox.tools:glob_tool
+  max_results: 200
+- name: grep
+  group: file:read
+  use: deerflow.sandbox.tools:grep_tool
+  max_results: 100
+- name: write_file
+  group: file:write
+  use: deerflow.sandbox.tools:write_file_tool
+- name: str_replace
+  group: file:write
+  use: deerflow.sandbox.tools:str_replace_tool
+- name: bash
+  group: bash
+  use: deerflow.sandbox.tools:bash_tool
+tool_search:
+  enabled: true
+  auto_promote_top_k: 3
+tool_output:
+  enabled: true
+  externalize_min_chars: 12000
+  tool_overrides:
+    financial_budget_search_budget_plans: 30000
+    financial_budget_search_budget_executions: 30000
+  preview_head_chars: 2000
+  preview_tail_chars: 1000
+  fallback_max_chars: 30000
+  fallback_head_chars: 8000
+  fallback_tail_chars: 3000
+  storage_subdir: .tool-results
+  exempt_tools:
+  - read_file
+  - read_file_tool
+  elide_superseded_writes: true
+  superseded_write_min_chars: 2000
+  keep_recent_writes: 1
+suggestions:
+  enabled: true
+  max_suggestions: 3
+input_polish:
+  enabled: true
+  max_chars: 4000
+  model_name: DeepSeek-V4.1-Flash-Channel-INT4-w4a8
+title:
+  enabled: true
+  max_words: 6
+  max_chars: 60
+  model_name: DeepSeek-V4.1-Flash-Channel-INT4-w4a8
+loop_detection:
+  enabled: true
+  warn_threshold: 3
+  hard_limit: 5
+  window_size: 20
+  max_tracked_threads: 100
+  tool_freq_warn: 30
+  tool_freq_hard_limit: 50
+  tool_freq_overrides:
+    bash:
+      warn: 100
+      hard_limit: 200
+tool_progress:
+  enabled: true
+  stagnation_threshold: 3
+  warn_escalation_count: 2
+  inject_assessment: true
+  jaccard_similarity_threshold: 0.8
+  min_word_count_for_similarity: 10
+  max_tracked_threads: 100
+  exempt_tools:
+  - ask_clarification
+  - write_todos
+  - present_files
+  - task
+read_before_write:
+  enabled: true
+  elide_blocked_payloads: true
+  elide_min_chars: 2000
+safety_finish_reason:
+  enabled: true
+uploads:
+  max_files: 10
+  max_file_size: 52428800
+  max_total_size: 104857600
+  auto_convert_documents: true
+  pdf_converter: auto
+sandbox:
+  use: deerflow.community.opensandbox:OpenSandboxProvider
+  image: python:3.11
+  domain: 192.168.1.202:18090
+  protocol: http
+  api_key: $OPEN_SANDBOX_API_KEY
+  use_server_proxy: true
+
+subagent_runtime:
+  max_running: 3
+  max_queued: 64
+  admission_policy: queue
+  queue_timeout_seconds: 300
+  checkpoint_enabled: false
+subagents:
+  timeout_seconds: 1800
+  max_total_per_run: 6
+  token_budget:
+    enabled: true
+    max_tokens: 500000
+    warn_threshold: 0.8
+  agents:
+    general-purpose:
+      timeout_seconds: 1800
+      max_turns: 150
+      model: DeepSeek-V4.1-Flash-Channel-INT4-w4a8
+    bash:
+      timeout_seconds: 600
+      max_turns: 80
+      model: DeepSeek-V4.1-Flash-Channel-INT4-w4a8
+subagent_batches:
+  enabled: true
+  poll_interval_seconds: 1
+  lease_seconds: 120
+  max_items_per_batch: 5000
+  default_max_live_items: 100
+  max_live_items_per_batch: 1000
+  default_max_running_items: 3
+  max_running_items_per_batch: 64
+  max_attempts: 3
+  max_result_chars: 100000
+  result_preview_max_chars: 2000
+verification:
+  receipts_enabled: true
+  receipts_render_mode: delegation_only
+  judge_enabled: true
+  judge_model_name: DeepSeek-V4.1-Flash-Channel-INT4-w4a8
+skills:
+  path: skills
+  container_path: /mnt/skills
+  deferred_discovery: true
+skill_scan:
+  enabled: true
+skill_evolution:
+  enabled: true
+  moderation_model_name: DeepSeek-V4.1-Flash-Channel-INT4-w4a8
+  security_fail_closed: true
+agents_api:
+  enabled: true
+task_continuity:
+  enabled: true
+  max_batches: 32
+  max_records_per_batch: 256
+  max_record_chars: 16000
+summarization:
+  enabled: true
+  model_name: DeepSeek-V4.1-Flash-Channel-INT4-w4a8
+  trigger:
+  - type: fraction
+    value: 0.75
+  keep:
+    type: messages
+    value: 20
+  trim_tokens_to_summarize: 65536
+  summary_prompt: null
+  skill_file_read_tool_names:
+  - read_file
+  - read
+  - view
+  - cat
+memory:
+  enabled: true
+  injection_enabled: true
+  shutdown_flush_timeout_seconds: 30.0
+  manager_class: deermem
+  mode: middleware
+  backend_config:
+    storage_path: ''
+    storage_class: file
+    strict_user_scope: true
+    manifest_filename: memory.json
+    file_lock_timeout_seconds: 10
+    retrieval_adapter: fts5
+    debounce_seconds: 30
+    queue_max_depth: 1000
+    model:
+      provider: openai
+      model: DeepSeek-V4.1-Flash-Channel-INT4-w4a8
+      api_key: $GPUSTACK_API_KEY
+      base_url: $GPUSTACK_BASE_URL
+      temperature: 0.2
+    max_facts: 100
+    fact_confidence_threshold: 0.7
+    fact_eviction_policy: confidence
+    fact_eviction_shadow_enabled: false
+    eviction_confidence_weight: 0.65
+    eviction_confirmation_weight: 0.25
+    eviction_access_weight: 0.1
+    eviction_confirmation_half_life_days: 90
+    eviction_access_half_life_days: 30
+    eviction_correction_reserved_fraction: 0.1
+    eviction_correction_reserved_max: 10
+    eviction_audit_max_entries: 200
+    max_injection_tokens: 2000
+    token_counting: tiktoken
+    guaranteed_categories:
+    - correction
+    guaranteed_token_budget: 500
+    staleness_review_enabled: true
+    staleness_age_days: 90
+    staleness_min_candidates: 3
+    staleness_max_removals_per_cycle: 10
+    staleness_protected_categories:
+    - correction
+    staleness_max_lifetime_multiplier: 20.0
+    staleness_max_extension_days: 3650
+    consolidation_enabled: true
+    consolidation_min_facts: 8
+    consolidation_max_groups_per_cycle: 3
+    consolidation_max_sources: 8
+    retrieval_index_path: ''
+    max_wait_seconds: 300
+    eviction_reserved_categories:
+    - correction
+    eviction_decay_exempt_categories: []
+checkpointer:
+  type: postgres
+  connection_string: $DATABASE_URL
+  postgres_schema: deerflow
+database:
+  backend: postgres
+  postgres_url: $DATABASE_URL
+  postgres_schema: deerflow
+  pool_recycle: 300
+  command_timeout: 30
+  checkpoint_channel_mode: full
+  checkpoint_delta:
+    snapshot_frequency: 10
+  checkpoint_graph_cache:
+    accessor_graph_max: 64
+  sqlite_dir: .deer-flow/data
+dedupe_storage:
+  backend: auto
+run_events:
+  backend: db
+  max_trace_content: 65536
+  track_token_usage: true
+  producer_fencing: 'off'
+agent_storage:
+  backend: db
+scheduler:
+  enabled: true
+  multi_instance: false
+  poll_interval_seconds: 5
+  lease_seconds: 120
+  max_concurrent_runs: 3
+  queue_timeout_seconds: 3600
+  min_once_delay_seconds: 60
+  recursion_limit: 1000
+  tool_enabled: false
+  max_concurrent_runs_per_user: 2
+mcp_tasks:
+  enabled: true
+  poll_interval_seconds: 5
+  lease_seconds: 120
+  max_concurrent_polls: 8
+  max_poll_backoff_seconds: 300
+  input_required_poll_interval_seconds: 60
+  tracking_degraded_after_errors: 3
+  max_result_bytes: 65536
+  result_preview_max_chars: 2000
+run_ownership:
+  lease_seconds: 30
+  grace_seconds: 10
+  heartbeat_enabled: false
+stream_bridge:
+  type: memory
+  queue_maxsize: 256
+  heartbeat_interval_seconds: 15
+authorization:
+  enabled: true
+  fail_closed: true
+  default_role: user
+  provider:
+    use: deerflow.authz.rbac:RbacAuthorizationProvider
+    config:
+      roles:
+        admin:
+          tools:
+            allow: '*'
+          routes:
+            allow: '*'
+          models:
+            allow: '*'
+          sandbox:
+            allow: '*'
+        user:
+          tools:
+            allow: '*'
+            deny:
+              [update_agent, weknora-ai_list_knowledge_bases, weknora-ai_search_knowledge, weknora-ai_grep_chunks, weknora-ai_list_documents, weknora-ai_read_document, weknora-ai_ask, weknora-ai_wiki_search, weknora-ai_wiki_read_page, weknora-ai_wiki_index, weknora-ai_add_document, weknora-ai_update_document, weknora-ai_delete_document, weknora-mcp_list_knowledge_bases, weknora-mcp_search_knowledge, weknora-mcp_grep_chunks, weknora-mcp_list_documents, weknora-mcp_read_document, weknora-mcp_ask, weknora-mcp_wiki_search, weknora-mcp_wiki_read_page, weknora-mcp_wiki_index, weknora-mcp_add_document, weknora-mcp_update_document, weknora-mcp_delete_document, financial_budget_get_budget_api_metadata, financial_budget_search_budget_plans, financial_budget_search_budget_executions, ext_business_budget_query_budget_f24a84b7249a]
+          routes:
+            allow: '*'
+          models:
+            allow:
+            - DeepSeek-V4.1-Flash-Channel-INT4-w4a8
+            - glm-5.3-flash
+          sandbox:
+            allow: '*'
+        guest:
+          tools:
+            allow:
+            - web_search
+            - web_fetch
+            - image_search
+            deny:
+            - weknora-ai_list_knowledge_bases
+            - weknora-ai_search_knowledge
+            - weknora-ai_grep_chunks
+            - weknora-ai_list_documents
+            - weknora-ai_read_document
+            - weknora-ai_ask
+            - weknora-ai_wiki_search
+            - weknora-ai_wiki_read_page
+            - weknora-ai_wiki_index
+            - weknora-ai_add_document
+            - weknora-ai_update_document
+            - weknora-ai_delete_document
+            - weknora-mcp_list_knowledge_bases
+            - weknora-mcp_search_knowledge
+            - weknora-mcp_grep_chunks
+            - weknora-mcp_list_documents
+            - weknora-mcp_read_document
+            - weknora-mcp_ask
+            - weknora-mcp_wiki_search
+            - weknora-mcp_wiki_read_page
+            - weknora-mcp_wiki_index
+            - weknora-mcp_add_document
+            - weknora-mcp_update_document
+            - weknora-mcp_delete_document
+          routes:
+            allow:
+            - threads:read
+            - runs:read
+          models:
+            allow:
+            - DeepSeek-V4.1-Flash-Channel-INT4-w4a8
+          sandbox:
+            allow: false
+        internal:
+          tools:
+            allow: '*'
+            deny:
+              [update_agent, weknora-ai_list_knowledge_bases, weknora-ai_search_knowledge, weknora-ai_grep_chunks, weknora-ai_list_documents, weknora-ai_read_document, weknora-ai_ask, weknora-ai_wiki_search, weknora-ai_wiki_read_page, weknora-ai_wiki_index, weknora-ai_add_document, weknora-ai_update_document, weknora-ai_delete_document, weknora-mcp_list_knowledge_bases, weknora-mcp_search_knowledge, weknora-mcp_grep_chunks, weknora-mcp_list_documents, weknora-mcp_read_document, weknora-mcp_ask, weknora-mcp_wiki_search, weknora-mcp_wiki_read_page, weknora-mcp_wiki_index, weknora-mcp_add_document, weknora-mcp_update_document, weknora-mcp_delete_document, financial_budget_get_budget_api_metadata, financial_budget_search_budget_plans, financial_budget_search_budget_executions, ext_business_budget_query_budget_f24a84b7249a]
+          routes:
+            allow: '*'
+          models:
+            allow:
+            - DeepSeek-V4.1-Flash-Channel-INT4-w4a8
+          sandbox:
+            allow: '*'
+        finance:
+          tools:
+            allow:
+              [web_search, web_fetch, image_search, ls, read_file, glob, grep, write_file, str_replace, bash, present_files, ask_clarification, review_skill_package, task, view_image, list_uploaded_files, list_background_tasks, cancel_background_task, batch_task, batch_status, cancel_batch, read_batch_result, weknora-ai_list_knowledge_bases, weknora-ai_search_knowledge, weknora-ai_grep_chunks, weknora-ai_list_documents, weknora-ai_read_document, weknora-ai_ask, weknora-ai_wiki_search, weknora-ai_wiki_read_page, weknora-ai_wiki_index, shared_ev_supervision_get_api_metadata, shared_ev_supervision_list_suppliers, shared_ev_supervision_get_helmet_realtime_metrics, shared_ev_supervision_get_helmet_statistics, shared_ev_supervision_search_cases, shared_ev_supervision_get_case_detail, shared_ev_supervision_list_case_question_types, shared_ev_supervision_locate_case_grid, shared_ev_supervision_search_patrol_results, shared_ev_supervision_get_patrol_result, shared_ev_supervision_query_patrol_result_section, shared_ev_supervision_get_order_summary, financial_budget_get_budget_api_metadata, financial_budget_search_budget_plans, financial_budget_search_budget_executions, ext_business_budget_query_budget_f24a84b7249a]
+          routes:
+            allow: '*'
+          models:
+            allow:
+            - DeepSeek-V4.1-Flash-Channel-INT4-w4a8
+            - glm-5.3-flash
+          sandbox:
+            allow: '*'
+        aftersales:
+          tools:
+            allow:
+            - web_search
+            - web_fetch
+            - image_search
+            - ls
+            - read_file
+            - glob
+            - grep
+            - write_file
+            - str_replace
+            - bash
+            - present_files
+            - ask_clarification
+            - review_skill_package
+            - task
+            - view_image
+            - list_uploaded_files
+            - list_background_tasks
+            - cancel_background_task
+            - batch_task
+            - batch_status
+            - cancel_batch
+            - read_batch_result
+            - weknora-mcp_list_knowledge_bases
+            - weknora-mcp_search_knowledge
+            - weknora-mcp_grep_chunks
+            - weknora-mcp_list_documents
+            - weknora-mcp_read_document
+            - weknora-mcp_ask
+            - weknora-mcp_wiki_search
+            - weknora-mcp_wiki_read_page
+            - weknora-mcp_wiki_index
+            - shared_ev_supervision_get_api_metadata
+            - shared_ev_supervision_list_suppliers
+            - shared_ev_supervision_get_helmet_realtime_metrics
+            - shared_ev_supervision_get_helmet_statistics
+            - shared_ev_supervision_search_cases
+            - shared_ev_supervision_get_case_detail
+            - shared_ev_supervision_list_case_question_types
+            - shared_ev_supervision_locate_case_grid
+            - shared_ev_supervision_search_patrol_results
+            - shared_ev_supervision_get_patrol_result
+            - shared_ev_supervision_query_patrol_result_section
+            - shared_ev_supervision_get_order_summary
+          routes:
+            allow: '*'
+          models:
+            allow:
+            - DeepSeek-V4.1-Flash-Channel-INT4-w4a8
+            - glm-5.3-flash
+          sandbox:
+            allow: '*'
+auth:
+  local:
+    allow_registration: true
+  oidc:
+    enabled: true
+    frontend_base_url: $AI_AGENT_PUBLIC_ORIGIN
+    providers:
+      fanwei:
+        display_name: fanwei OA
+        adapter: fanwei_e10
+        issuer: $FANWEI_OIDC_ISSUER
+        metadata_mode: discovery
+        discovery_url: $FANWEI_OIDC_DISCOVERY_URL
+        client_id: $FANWEI_OIDC_CLIENT_ID
+        client_secret: $FANWEI_OIDC_CLIENT_SECRET
+        shadow_email_secret: $FANWEI_OIDC_SHADOW_EMAIL_SECRET
+        redirect_uri: $FANWEI_OIDC_REDIRECT_URI
+        scopes:
+        - openid
+        - profile
+        - job_num
+        token_endpoint_auth_method: client_secret_post
+        userinfo_token_transport: query
+        pkce_enabled: true
+        nonce_enabled: true
+        authorization_endpoint: $FANWEI_OIDC_AUTHORIZATION_ENDPOINT
+        token_endpoint: $FANWEI_OIDC_TOKEN_ENDPOINT
+        userinfo_endpoint: $FANWEI_OIDC_PROFILE_ENDPOINT
+        jwks_uri: $FANWEI_OIDC_JWKS_URI
+        end_session_endpoint: $FANWEI_OIDC_LOGOUT_ENDPOINT
+        auto_create_users: true
+        require_verified_email: false
+circuit_breaker:
+  failure_threshold: 5
+  recovery_timeout_sec: 60
+llm_call:
+  max_concurrent_calls: 4
+  retry_max_attempts: 3
+  retry_base_delay_ms: 1000
+  retry_cap_delay_ms: 8000
+  burst_retry_base_delay_ms: 5000
+projects:
+  instructions_max_bytes: 8192
+  shelf_index_max_entries: 50
+  shelf_index_max_bytes: 4096
+  trash_retention_days: 30
+  summaries_enabled: false
+  summary_max_bytes: 256
+  summary_concurrency: 2
+  summary_queue_size: 32
+  summary_timeout_seconds: 60
+  search_max_chars_per_document: 1000000
+  search_max_total_chars: 8000000
+knowledge_base:
+  enabled: false
+  scope_selection_enabled: false
+pii_redaction:
+  enabled: false
+tool_artifacts:
+  enabled: true
+  max_entries: 100
+  detect_refs_in_text: true
+  inject_model_context: true
+  resolve_handles_in_args: true
+blob_storage:
+  enabled: false
+  backend: local_fs
+  backend_config: {}
+deployment:
+  multi_instance: false
+harness_guard:
+  enabled: true
+  write_verify_syntax: false
+  block_on_syntax_error: true
+  targeted_hints_enabled: true
+  max_repeated_error_signatures: 2
+  detect_alternating_loops: true
+  max_loop_history: 20
+  max_tracked_scopes: 1000
+hitl_approval:
+  enabled: false
+  tools: []
+  default_mode: ask
+  allowed_modes:
+  - ask
+  - auto
+  review_unknown_tools: true
+  allow_tools: []
+  deny_tools: []
+  always_ask_tools: []
+  reviewer_model: null
+  reviewer_timeout_seconds: 30
+  reviewer_max_input_bytes: 65536
+  max_payload_bytes: 524288
+  child_approval_timeout_seconds: 300
+  non_interactive: deny
+  max_actions: 32
+mcp_agent_auth: {}
+
+plugins:
+- name: budget
+  package: deerflow-extension-budget
+  use: deerflow_extension_budget:install
+  enabled: true
+  required: false
+  config:
+    enabled: true
+    mcp_server: financial_budget

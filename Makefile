@@ -1,6 +1,6 @@
 # DeerFlow - Unified Development Environment
 
-.PHONY: help config config-upgrade test-config-version check check-agent-guidance install extension-install extension-upgrade extension-list extension-enable extension-disable extension-remove setup doctor support-bundle detect-thread-boundaries detect-blocking-io dev dev-daemon dev-multi dev-multi-check dev-multi-down start start-daemon nginx stop up down prod-logs clean docker-init docker-start docker-stop docker-logs docker-logs-frontend docker-logs-gateway docker-logs-redis setup-sandbox
+.PHONY: help config config-upgrade test-config-version check check-agent-guidance install extension-install extension-upgrade extension-list extension-enable extension-disable extension-remove setup doctor support-bundle detect-thread-boundaries detect-blocking-io dev dev-daemon dev-multi dev-multi-check dev-multi-down start start-daemon nginx stop up down prod-logs clean docker-init docker-start docker-stop docker-logs docker-logs-frontend docker-logs-gateway docker-logs-redis setup-sandbox financial-budget
 
 BASH ?= bash
 BACKEND_UV_RUN = cd backend && uv run
@@ -45,6 +45,7 @@ help:
 	@echo "  make setup-sandbox   - Pre-pull sandbox container image (recommended)"
 	@echo "  make dev             - Start all services in development mode (with hot-reloading)"
 	@echo "  make dev-daemon      - Start dev services in background (daemon mode)"
+	@echo "  make financial-budget   - Start the Financial budget MCP in the foreground"
 	@echo "  make start           - Start all services in production mode (optimized, no hot-reloading)"
 	@echo "  make start-daemon    - Start prod services in background (daemon mode)"
 	@echo "  make nginx           - Start nginx alone in the foreground (local dev config)"
@@ -155,6 +156,9 @@ setup-sandbox:
 dev:
 	@$(PYTHON) ./scripts/check.py
 	@$(RUN_SHELL_SCRIPT) ./scripts/serve.sh --dev
+
+financial-budget:
+	@$(RUN_SHELL_SCRIPT) ./services/financial_budget_mcp/serve.sh
 
 # Start all services in production mode (with optimizations).
 # SKIP_FRONTEND_BUILD=1 reuses the existing frontend build instead of running

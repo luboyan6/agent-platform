@@ -46,6 +46,16 @@ class SandboxProvider(ABC):
         """
         return await asyncio.to_thread(self.acquire, thread_id, user_id=user_id)
 
+    def sync_outputs(self, sandbox_id: str, *, thread_id: str, user_id: str) -> None:
+        """Mirror active remote outputs before host-side delivery verification.
+
+        Mounted providers already expose the current files. Upload-based
+        providers override this without releasing or reacquiring the sandbox.
+        """
+
+    async def sync_outputs_async(self, sandbox_id: str, *, thread_id: str, user_id: str) -> None:
+        await run_sync_lifecycle_operation(self.sync_outputs, sandbox_id, thread_id=thread_id, user_id=user_id)
+
     def sync_agent_skills(
         self,
         sandbox_id: str,

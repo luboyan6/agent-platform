@@ -91,6 +91,22 @@ hook directory, so they never run a developer's or CI's Git hooks.
 
 ## Full-stack plugins and host access
 
+- **Read-only MCP access is request-scoped.** `PluginContribution.readonly_mcp_tools`
+  declares exact server/tool pairs. `context.readonly_mcp` checks native tool listing
+  and per-call authorization before discovery/execution, requires `readOnlyHint`,
+  and revokes the handle when the action/tool returns. Cached business reads must
+  call `authorize` with their original conditions. Never hand a plugin credentials
+  or let an input body choose identity or enlarge the declared tool set.
+- **Model-tool outputs use a request-scoped handle.** `ToolContext.output_files`
+  creates fresh output directories for the host-bound owner/thread/run; callers
+  supply only plain filenames and bytes (eight files/8 MiB). Native write_file
+  listing/call and sandbox execution grants are rechecked. Descriptor-confined
+  POSIX host writes and safe remote snapshots retain exact bytes; borrowed fork
+  sandboxes fail closed. Cancellation drains IO; a returned handler revokes the
+  handle and waits for accepted publication. Partial failures return no receipts.
+- **Business errors are explicit.** Only a trusted `PluginActionError` becomes a
+  user-visible action message; ordinary exceptions keep the generic safe failure.
+
 - **Browser fields are allowlisted** and plugin JavaScript is served by content
   hash. Plugin actions require an authenticated session.
 - **Agent run control goes through the `AgentRuns` handle.** The Gateway binds the

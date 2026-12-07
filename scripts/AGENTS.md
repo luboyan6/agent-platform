@@ -100,7 +100,10 @@ wizard output. The provider set includes only channel providers declared in
 `backend/pyproject.toml` under `[project.optional-dependencies]`; update it when
 a channel gains or loses an extra. Providers whose SDKs are core dependencies
 must not be added to this set. Nonempty `UV_EXTRAS` continues to override
-config-derived extras.
+config-derived extras. OpenSandbox's package-level and concrete-module provider
+paths select the `opensandbox` extra. Keep its Gateway forwarding extra aligned
+with the harness, so startup synchronization retains the optional SDK. Explicit
+`UV_EXTRAS` must include `opensandbox` when that provider is configured.
 `serve.sh`'s config-presence gate also accepts the project-root file when the
 checkout has no config. `tests/test_serve_config_presence.py` runs the full
 launcher through dependency detection with service operations stubbed.

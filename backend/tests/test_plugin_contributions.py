@@ -15,7 +15,10 @@ from deerflow.extensions.registry import ExtensionRegistry
 
 
 @pytest.fixture
-def plugin_client():
+def plugin_client(monkeypatch):
+    # Registration/transport tests own a policy-disabled fixture. Live operator
+    # config must not redefine the fixture's synthetic "member" role.
+    monkeypatch.setattr("app.gateway.authz._plugin_app_config", lambda: None)
     calls = []
 
     async def check(payload, context):
@@ -134,6 +137,23 @@ def test_backend_only_plugin_is_visible_without_loading_a_browser_module(plugin_
     assert item["module"] is None and item["entry"] is None
     assert item["backend_actions"] == ["check"]
     assert item["settings"] == {"enabled": True}
+
+
+def test_declared_business_errors_are_visible_but_not_arbitrary_exceptions(plugin_client):
+    from deerflow_extension_api.plugins import PluginActionError
+
+    http, _, _, plugin = plugin_client
+
+    async def deny(payload, context):
+        raise PluginActionError("当前账号无预算查询权限，请联系管理员开通", 403)
+
+    registry = ExtensionRegistry()
+    with registry.attributed_to("example"):
+        registry.plugin(replace(plugin, enabled=True, backend=(BackendAction("check", deny),)))
+    http.app.state.extensions = registry.build()
+    response = http.post("/api/plugins/community.check/actions/check", json={})
+    assert response.status_code == 403
+    assert response.json() == {"detail": {"user_message": "当前账号无预算查询权限，请联系管理员开通"}}
 
 
 def test_conflicting_manifest_cannot_half_register(plugin_client):

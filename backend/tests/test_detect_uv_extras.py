@@ -613,3 +613,24 @@ def test_resolve_extras_project_without_config_keeps_legacy_fallback(isolated_cw
     monkeypatch.setenv("DEER_FLOW_PROJECT_ROOT", str(project))
 
     assert detect.resolve_extras() == ["postgres"]
+
+
+@pytest.mark.parametrize(
+    "provider",
+    [
+        "deerflow.community.opensandbox:OpenSandboxProvider",
+        "deerflow.community.opensandbox.provider:OpenSandboxProvider",
+    ],
+)
+def test_opensandbox_provider_enables_sdk_extra(isolated_cwd, provider):
+    cfg = isolated_cwd / "config.yaml"
+    cfg.write_text(f'sandbox:\n  use: "{provider}" # remote sandbox\ndatabase:\n  backend: postgres\n', encoding="utf-8")
+    assert detect.resolve_extras() == ["opensandbox", "postgres"]
+    result = subprocess.run([sys.executable, "-S", str(DETECT_SCRIPT_PATH)], cwd=isolated_cwd, capture_output=True, text=True, check=True)
+    assert result.stdout == "--extra opensandbox --extra postgres"
+
+
+@pytest.mark.parametrize("provider", ["deerflow.sandbox.local:LocalSandboxProvider", "unrelated.opensandbox:OtherProvider"])
+def test_other_sandbox_providers_do_not_enable_opensandbox(isolated_cwd, provider):
+    (isolated_cwd / "config.yaml").write_text(f"sandbox:\n  use: {provider}\n", encoding="utf-8")
+    assert detect.resolve_extras() == []

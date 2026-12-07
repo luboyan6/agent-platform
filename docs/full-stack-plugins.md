@@ -15,7 +15,35 @@ demonstrates capability-aware ingestion and status views using existing APIs.
 A deployment-installed Python extension can register a `PluginContribution` with
 optional browser code, authenticated backend actions and model tools. This extends
 the existing `install(registry, config)` workflow. MCP and Skills keep their existing
-APIs and lifecycles. Public contracts live in `deerflow_extension_api` (0.2.7).
+APIs and lifecycles. Public contracts live in `deerflow_extension_api` (0.2.13 working tree).
+
+### Read-only MCP and business errors
+
+An optional `readonly_mcp_tools` tuple on `PluginContribution` declares exact
+`(configured_server, unprefixed_tool)` pairs. Backend actions and model tools receive
+`context.readonly_mcp`. Its `call` method uses the host's native MCP adapter and
+requires explicit read-only metadata plus native listing and per-call authorization;
+declarations never grant access. `authorize` rechecks policy without reading business
+data, so plugin-owned caches must use it with their original query arguments before
+serving data or exports. Handles expire when the action/tool returns, and no network
+call is retried or submitted as a background task. Credentials stay in the host.
+
+Model tools additionally receive request-scoped `context.output_files`. Calling
+`await context.output_files.publish({"source.json": raw_bytes})` creates files in a
+fresh current-thread outputs directory and returns filename-to-virtual-path receipts.
+The host binds owner/thread/run, admits native `write_file` listing/call plus sandbox
+execution, rejects paths/overwrites and borrowed fork sandboxes, bounds eight files
+and 8 MiB, and synchronizes non-mounted sandboxes with safe snapshots. No browser
+action receives this capability. Handles expire with the handler; cancellation drains
+accepted IO. A failed publication returns no receipt, though unreferenced partial
+files may remain. This is file delivery, not permission to execute uploaded code.
+
+Trusted code may raise `PluginActionError(message, status_code)` for an intentionally
+public business failure. Actions return a structured `detail.user_message`, and model
+tools raise a normal tool error with that message. Other exceptions retain generic
+safe errors. Browser callers must parse error bodies as unknown before exposing only
+this explicit public message. The [budget conversation package](../examples/deerflow-extension-budget/README.md)
+demonstrates these contracts without adding budget logic to core.
 
 Backend actions and model tools may use the optional host-bound
 `context.agent_runs` capability to create, continue, inspect, resume, and cancel

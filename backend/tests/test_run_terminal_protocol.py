@@ -233,6 +233,46 @@ async def test_graph_success_before_failed_artifact_delivery_has_error_terminal(
 
 
 @pytest.mark.asyncio
+async def test_remote_outputs_are_synchronized_before_delivery_verification(runtime, monkeypatch):
+    from langchain_core.messages import AIMessage, ToolMessage
+    from langgraph.types import Command
+
+    output_dir = None
+    sync_calls = []
+
+    async def prepare(record):
+        nonlocal output_dir
+        output_dir = runtime.paths.sandbox_outputs_dir(record.thread_id, user_id=get_effective_user_id())
+        output_dir.mkdir(parents=True)
+
+    async def synchronize(sandbox_id, *, thread_id, user_id):
+        sync_calls.append((sandbox_id, thread_id, user_id))
+        await asyncio.to_thread((output_dir / "report.md").write_text, "complete report\n", encoding="utf-8")
+
+    class RemoteAgent(RootAgent):
+        async def astream(self, graph_input, config=None, **kwargs):
+            config["configurable"]["__pregel_runtime"].context["sandbox_id"] = "remote-output-sandbox"
+            # The plugin publishes its intermediate file on the host; the
+            # generated report exists remotely until output synchronization.
+            await asyncio.to_thread((output_dir / "source.json").write_text, "{}", encoding="utf-8")
+            journal = config["context"]["__run_journal"]
+            journal._remember_current_run_tool_calls(AIMessage(content="", tool_calls=[{"id": "present-report", "name": "present_files", "args": {}}]), caller="lead_agent")
+            journal.on_tool_end(Command(update={"artifacts": ["/mnt/user-data/outputs/report.md"], "messages": [ToolMessage("Successfully presented files", tool_call_id="present-report")]}), run_id=uuid4())
+            async for chunk in super().astream(graph_input, config, **kwargs):
+                yield chunk
+
+    monkeypatch.setattr("deerflow.sandbox.sandbox_provider.get_initialized_sandbox_provider", lambda: SimpleNamespace(sync_outputs_async=synchronize))
+    run = await runtime.start(agent=RemoteAgent(), before_start=prepare)
+    await settled(run.task)
+    row = await runtime.runs.get(run.record.run_id, user_id=run.record.user_id)
+    assert row["status"] == "success", row["error"]
+    assert sync_calls == [("remote-output-sandbox", run.record.thread_id, get_effective_user_id())]
+    delivery = await runtime.events.list_events(run.record.thread_id, run.record.run_id, event_types=["run.delivery"])
+    assert delivery[0]["content"]["matched_paths"] == ["/mnt/user-data/outputs/report.md"]
+    confirmed_terminal(await terminal_events(runtime, run.record), run.record, "success")
+
+
+@pytest.mark.asyncio
 async def test_peer_takeover_rejects_old_owner_and_healthy_owner_publishes(runtime, monkeypatch):
     """Catches publication on rejected CAS; healthy control prevents vacuity."""
     entered, release = asyncio.Event(), asyncio.Event()

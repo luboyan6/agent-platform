@@ -48,6 +48,7 @@ from deerflow_extension_api.contracts import (
     extension,
 )
 from deerflow_extension_api.host_capabilities import HostCapabilityError
+from deerflow_extension_api.mcp import MCPAccessError, ReadOnlyMCPTools
 from deerflow_extension_api.model_invocation import (
     ModelInvocationError,
     ModelInvocationFailed,
@@ -60,13 +61,14 @@ from deerflow_extension_api.model_invocation import (
     ModelOutputValidationError,
     ModelUsage,
 )
+from deerflow_extension_api.output_files import OutputFiles
 from deerflow_extension_api.placement import (
     AgentBuildContext,
     AgentScope,
     MiddlewarePlacement,
     Placement,
 )
-from deerflow_extension_api.plugins import ActionContext, BackendAction, BrowserAssets, BrowserModule, ModelTool, PluginContribution, PluginToolResult, ToolContext
+from deerflow_extension_api.plugins import ActionContext, BackendAction, BrowserAssets, BrowserModule, ModelTool, PluginActionError, PluginContribution, PluginToolResult, ToolContext
 from deerflow_extension_api.provenance import (
     MESSAGE_CONTENT_KIND_KEY,
     MESSAGE_PRODUCER_ENTITY_ID_KEY,
@@ -131,6 +133,10 @@ __all__ = [
     "BrowserModule",
     "ModelTool",
     "PluginToolResult",
+    "PluginActionError",
+    "MCPAccessError",
+    "ReadOnlyMCPTools",
+    "OutputFiles",
     "PluginContribution",
     "SettingsField",
     "ToolContext",

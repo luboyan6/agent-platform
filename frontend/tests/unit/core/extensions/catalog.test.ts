@@ -20,9 +20,12 @@ const contribution: LoadedContribution = {
   settings: { enabled: false },
 };
 
-test("catalog covers every bundled extension package even without runtime registrations", () => {
+test("catalog covers discoverable bundled packages even without runtime registrations", () => {
+  // Budget is offered through Agent conversations, without a budget directory entry.
   const packages = readdirSync(resolve(process.cwd(), "../examples")).filter(
-    (name) => name.startsWith("deerflow-extension-"),
+    (name) =>
+      name.startsWith("deerflow-extension-") &&
+      name !== "deerflow-extension-budget",
   );
   expect(extensionCatalog.map((entry) => entry.package).sort()).toEqual(
     packages.sort(),

@@ -5,6 +5,7 @@ import hashlib
 import json
 import logging
 import re
+from contextlib import nullcontext
 from types import MappingProxyType
 
 from deerflow_extension_api.auth import resolve_principal
@@ -166,9 +167,11 @@ async def invoke_plugin_action(request: Request, namespace: str, action_name: st
     """Invoke an installed action with the authenticated viewer and deployment settings."""
     from deerflow_extension_api.agent_runs import AgentRunError, resolve_agent_runs
     from deerflow_extension_api.auth import resolve_principal
-    from deerflow_extension_api.plugins import ActionContext
+    from deerflow_extension_api.mcp import MCPAccessError
+    from deerflow_extension_api.plugins import ActionContext, PluginActionError
 
     from deerflow.extensions.plugin_tools import plugin_settings
+    from deerflow.extensions.readonly_mcp import ReadOnlyMCPAccess
 
     principal = resolve_principal(request)
     if principal is None:
@@ -192,7 +195,7 @@ async def invoke_plugin_action(request: Request, namespace: str, action_name: st
     # declared name and an unknown action stays a 404) and before the body is
     # streamed (so a denied caller cannot consume the input budget or reach the
     # handler). No provider decision happens when authorization is disabled.
-    from app.gateway.authz import authorize_plugin_action_for_request
+    from app.gateway.authz import _route_authz_context, authorize_plugin_action_for_request
 
     await authorize_plugin_action_for_request(request, namespace=namespace, action_name=action_name)
     body = bytearray()
@@ -207,7 +210,13 @@ async def invoke_plugin_action(request: Request, namespace: str, action_name: st
     except (ValueError, UnicodeDecodeError) as exc:
         raise HTTPException(422, "Plugin action requires a JSON object.") from exc
     try:
-        async with asyncio.timeout(30):
+        user = getattr(request.state, "user", None)
+        identity = _route_authz_context(user, is_internal=principal.is_internal) if user is not None else {"is_internal": principal.is_internal}
+        # Preserve the neutral projection's PAT admin suppression as well as the
+        # route builder's trusted OAuth fields; never accept identity in payload.
+        identity.update(user_id=principal.user_id, user_role=principal.roles[0] if principal.roles else None)
+        mcp_scope = ReadOnlyMCPAccess(identity, plugin.readonly_mcp_tools) if plugin.readonly_mcp_tools else nullcontext()
+        async with asyncio.timeout(30), mcp_scope as mcp_access:
             runs = resolve_agent_runs(request)
             return await action.handler(
                 MappingProxyType(payload),
@@ -216,10 +225,15 @@ async def invoke_plugin_action(request: Request, namespace: str, action_name: st
                     MappingProxyType(settings),
                     agent_runs=runs.for_plugin(namespace) if runs is not None else None,
                     interaction="session" if getattr(request.state, "auth_source", None) == "session" and not principal.is_internal else "other",
+                    readonly_mcp=mcp_access,
                 ),
             )
     except AgentRunError as exc:
         raise HTTPException(exc.status_code, str(exc)) from exc
+    except PluginActionError as exc:
+        raise HTTPException(exc.status_code, {"user_message": str(exc)}) from exc
+    except MCPAccessError as exc:
+        raise HTTPException(exc.status_code, exc.code) from exc
     except TimeoutError as exc:
         raise HTTPException(504, "Plugin action timed out.") from exc
     except ValueError as exc:

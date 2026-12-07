@@ -1,0 +1,24 @@
+# Copy to config.local.toml. All values below are placeholders.
+# Use an operator-approved origin only (no /papi/openapi suffix).
+api_origin = "https://oa.example.invalid"
+host = "127.0.0.1"
+port = 8766
+discovery_token_file = "/run/secrets/financial-mcp-discovery"
+query_token_file = "/run/secrets/financial-mcp-query"
+operator = "10001" # Replace with the approved shared OA query identity.
+
+# Keep disabled until OA/header acceptance; requires the private app file env path.
+business_queries_enabled = false
+
+# Execution records can contain hundreds of detail rows.
+page_size_default = 1
+page_size_max = 2
+global_concurrency = 4
+connect_timeout_seconds = 5.0
+request_timeout_seconds = 30.0
+tool_timeout_seconds = 45.0
+max_response_bytes = 524288
+
+
+# Optional for jumbo-frame paths: applied BEFORE connect. Numeric IP origin only.
+# tcp_max_segment_size = 1460

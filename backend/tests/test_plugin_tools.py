@@ -3,6 +3,7 @@
 import asyncio
 import json
 from dataclasses import FrozenInstanceError, dataclass, replace
+from threading import Lock
 from types import MappingProxyType, SimpleNamespace
 
 import pytest
@@ -50,13 +51,15 @@ async def test_real_tool_node_binds_identity_and_deployment_policy(installed):
         return (
             await agent.ainvoke(
                 {"messages": [AIMessage(content="", tool_calls=[{"id": "c", "name": tool.name, "args": args}])]},
-                context={"user_id": "trusted-user", "thread_id": "thread-a"},
+                context={"user_id": "trusted-user", "thread_id": "thread-a", "authz_attributes": {"opaque": Lock()}},
             )
         )["messages"][-1]
 
     result = await invoke({"query": "hello"})
     assert json.loads(result.content) == {"query": "hello", "user": "trusted-user"}
     assert calls[0].thread_id == "thread-a"
+    assert calls[0].readonly_mcp is None
+    assert calls[0].output_files.active is False
     with pytest.raises(TypeError):
         calls[0].settings["enabled"] = False
     assert (await invoke({"query": "x", "user_id": "victim"})).status == "error"

@@ -13,6 +13,7 @@ Order of resolution:
    - stream_bridge.type == redis         -> redis
    - tools[].name == browser_navigate    -> browser
    - sandbox.ownership.type == redis     -> redis
+   - sandbox.use == OpenSandboxProvider  -> opensandbox
    - channels.discord.enabled == true    -> discord
    - channels.buzz.enabled == true       -> buzz
    - channel_connections.enabled and channel_connections.discord.enabled -> discord
@@ -365,6 +366,11 @@ def detect_from_config(path: Path) -> list[str]:
         extras.add("redis")
     if (nested_section_value(lines, "sandbox.ownership", "type") or "").lower() == "redis":
         extras.add("redis")
+    if section_value(lines, "sandbox", "use") in {
+        "deerflow.community.opensandbox:OpenSandboxProvider",
+        "deerflow.community.opensandbox.provider:OpenSandboxProvider",
+    }:
+        extras.add("opensandbox")
     connections_enabled = (section_value(lines, "channel_connections", "enabled") or "").lower() == "true"
     # Only channel providers with extras in backend/pyproject.toml [project.optional-dependencies] belong here; keep this set in sync.
     for provider in ("discord", "buzz"):

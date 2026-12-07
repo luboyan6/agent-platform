@@ -50,13 +50,16 @@ buzz = ["coincurve>=20.0.0"]
 monocle = ["deerflow-harness[monocle]"]
 ollama = ["deerflow-harness[ollama]"]
 browser = ["deerflow-harness[browser]"]
+opensandbox = ["deerflow-harness[opensandbox]"]
 memory-zh = ["deerflow-harness[memory-zh]"]
 
 [dependency-groups]
 # Managed extension packages are added here by `deerflow extensions install`.
 # Keeping them separate from development tooling lets every startup mode sync
 # the same locked runtime set without promoting those packages to core deps.
-extensions = []
+extensions = [
+    "deerflow-extension-budget",
+]
 dev = [
     # Direct SDK use in Claude provider serialization tests.
     "anthropic>=0.97.0",
@@ -119,3 +122,4 @@ members = ["packages/harness", "packages/extension-api"]
 [tool.uv.sources]
 deerflow-harness = { workspace = true }
 deerflow-extension-api = { workspace = true }
+deerflow-extension-budget = { path = "extensions/sources/deerflow-extension-budget" }

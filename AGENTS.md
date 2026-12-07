@@ -147,12 +147,78 @@ retrieval stays independent. Space policy intersects administrator/resource/oper
 and upstream grants, never grants chat access. SQLite holds plugin-owned space policy.
 Provider stages are not completion evidence; reconcile uncertain writes, never retry.
 
+Financial budget MCP: `services/financial_budget_mcp/` exposes metadata and default-off
+read-only plan/execution tools using Gateway role admission and one configured
+OA operator. Empty filters add no organization restriction; principal/allowed_groups
+are not configured. Gateway uses the shared query credential, without user_auth. JSON-object requests use string pagination and
+accessToken headers. Token expiry obtains a new code; never use refreshToken.
+`make financial-budget` starts the standalone service in the foreground using the root
+`.env` and its existing service virtual environment; Ctrl+C stops it.
+Private application JSON is referenced by FINANCIAL_BUDGET_APP_CREDENTIALS_FILE.
+The current HTML response columns define the contract: plan (RestfulDocumentation)
+4 filters / 31 response fields; execution (RestfulDocumentation1) 4 / 44.
+Both queries accept only optional mainTable.source_id/corp_name/begin_date/end_date.
+Missing dates default independently to the current Beijing calendar year boundaries and are displayed in output;
+dates match the plan start/end fields by equality, not as range bounds. Reuse applied dates when continuing across pages.
+The user confirmed that neither query supports detail filters, despite the HTML rows.
+Query at most two main records per request; retain full detail in structured `full_records` and only bounded slices in model-visible JSON, with accurate slice remaining counts. Ordinary main-record totals remain unknown. Optional start_scan requires page 1/size 1, returns the first record and a scan_id, then counts main/detail rows in the background. Read cached records or count_only through the same tools; only completed scans expose collection totals. Cache: process-local, 4 scans, 8 MiB serialized records total, 600s TTL; scan: 120s/200 pages, one background OA read at a time. No snapshot consistency guarantee; missing/repeated main IDs stop the scan. ASGI lifespan owns the shared client across stateless MCP requests and drains scan tasks on shutdown. Keep the existing 512 KiB OA response limit. Oversized two-record requests return a framework tool error with the corresponding single-record page numbers; single-record oversize requires an administrator. Cross-page-size ordering is unverified; never silently return partial results or claim a shared snapshot. Detail nodes are sliced by detail_offset/detail_limit with per-node remaining counts; detail_limit=0 returns main tables only and remaining counts, with no next_offset, and does not reduce upstream response size;
+main-record totals remain unknown. Approval technical IDs are validated but not
+returned. Legacy filters and response aliases are rejected. On 2026-11-27 the user approved validating and hiding the five live OA detail platform ids; main-table id and all other unknown fields remain rejected. The probe
+uses corp_name and reports only structure and unit match counts. Current columns
+are listed in the research api-inventory; new-schema offline checks passed; current network/schema acceptance is documented in NETWORK_ACCEPTANCE.md, with browser/OA-page reconciliation separate. Historical OAuth/Header/Query calls passed with
+pre-connect MSS limits (8948 timed out, 1460 worked).
+The 2026-11-24 deployment used an eth0 OA /32 route via its real LAN gateway,
+restored by /etc/wsl.conf boot.command (deploy/wsl-oa-route.sh). The optional
+tcp_max_segment_size is enabled as 1460 in the current local runtime after the
+2026-11-29 approved recovery: eth0 was down and eth4/MTU9000 timed out. The
+2026-11-30 check sees the eth0 OA route again; the connection MSS setting remains
+enabled. Current and historical evidence: services/financial_budget_mcp/docs/NETWORK_ACCEPTANCE.md.
+Historical old-contract local MCP, two-page and group/id filtering acceptance passed. The old eth4 workaround is retired; current configuration and regression
+evidence are in docs/NETWORK_ACCEPTANCE.md. Actual finance/admin role config, MCP entry and budget daemon are enabled;
+real native lead/subagent middleware calls pass and other roles deny. The independently approved DB upgrade is complete at0058; Gateway health and
+the current frontend/nginx entry http://localhost:8009 pass. See
+docs/GATEWAY_STARTUP.md and docs/HOST_INTEGRATION.md; browser login remains unverified.
+At the 2026-11-25 check, port 8766 had no listener and the new plan query timed out;
+no services were started. Prior live results above are historical deployment evidence.
+See its `docs/API_CONTRACT.md`.
+
 Root runtime configs: copy `config.example.yaml` → `config.yaml` and
 `extensions_config.example.json` → `extensions_config.json` (MCP/skills).
 Both are gitignored and Gateway-editable; schema/resolution:
 [backend/AGENTS.md](backend/AGENTS.md).
 
 Skill quality review note:
+- `skills/public/budget-analysis/` orchestrates existing role-admitted budget MCP
+  calls; its standard-library collector consumes visible JSON slices or validates program-saved
+  full attachment bundles and both terminal empty pages, pins plan
+  dates, validates continuation and joins `(source_id, source_detail_id)`.
+  It has no credentials/network access. Reports use local SVG and preserve exact
+  financial strings in JSON; unverified aggregate metrics stay uncalculated.
+  Model-budget-deferred nodes reduce slice size with a finite lower bound. Currency
+  conflicts preserve both source codes and are flagged per row, without cross-table
+  amount comparison or implicit aliasing; charts use execution-side values only.
+  The user confirmed on 2026-11-30 that CN/CNY both mean RMB in this budget
+  integration; analysis normalizes that known pair to CNY and retains raw codes.
+  Budget MCP `presentation.py` supplies a Chinese business view in `presentation`,
+  using the existing model field descriptions and OA option labels. Rebuild it after
+  each model-budget slice reduction; never project hidden `full_records` rows.
+  Raw IDs/codes/precision remain available for collection and audit, while the business
+  view and HTML/Markdown/SVG reports omit IDs. Final model prose is guided by the tool
+  description and skill. The optional `examples/deerflow-extension-budget/` consumes artifact-only
+  `full_presentation` through the generic request-scoped read-only MCP capability.
+  It contributes only a conversation model tool, without browser assets/actions or
+  dedicated result cards. It returns Chinese business answers with exact source
+  amounts, scope and bounded continuation; cache/cursors bind host owner AND thread,
+  and every cached read rechecks native admission. Keep all budget processing in
+  that package/skill. Rankings cover the current complete plan, not all unit records.
+  No unit aggregates, guessed unit aliases or flow-to-subject associations. Native
+  MCP names and exact finance/admin admission remain unchanged; the model tool has
+  its own exact admission. Reports reuse budget-analysis and thread file delivery;
+  ordinary hidden attachments do not automatically become sandbox files. The report
+  action saves genuine full MCP responses through the generic owner/thread/run-bound
+  output capability; the skill import validates original metadata and both terminal
+  pages before its existing exporter runs, without model JSON transcription. Source, deployment
+  and live model acceptance states: `.trellis/research/11-27-budget-analysis/implement.md`.
 - `skills/public/skill-reviewer/` is the built-in read-only reviewer (harness tool
   `review_skill_package`, contracts in `contracts/skill_review/`). Model-visible review
   data is tag-neutralized; raw payloads stay in tool artifacts. See
@@ -259,3 +325,31 @@ Repo-wide conventions:
   all publishing on drift. See [RELEASING.md](RELEASING.md).
 - **Don't edit `CLAUDE.md`** — it only contains `@AGENTS.md`. All agent guidance changes
   belong here in `AGENTS.md`; `CLAUDE.md` is a thin import shim.
+
+<!-- TRELLIS:START -->
+# mini-trellis
+
+This project uses mini-trellis as a memory layer. Working knowledge lives under `.trellis/`:
+
+- `.trellis/spec/` — durable contracts (short markdown; read `index.md` first)
+- `.trellis/research/` — topic inbox (`<topic>.md`; `README.md` is not a topic)
+- `.trellis/workspace/` — per-developer journals
+
+Record a session with `/mini-trellis:remember` (Claude/OpenCode), `/mini-trellis-remember` (Pi/OMP/Kiro/Antigravity/Droid), `$mini-trellis-remember` (Codex/ZCode), or the `mini-trellis-remember` skill (Cursor and DeepSeek Harness). When earlier decisions or relevant project rules are needed, use `mini-trellis mem recall "<topic or path>"`; expand evidence with `mini-trellis mem read "<ref>"`. No search is required for unrelated work. Promote lasting boundaries into spec with `mini-trellis-update-spec`.
+
+When the user confirms or corrects a project rule, save it through remember even without an explicit “remember” request, unless they ask not to save. An agreed future policy is recorded as agreed, not implemented. Also record reusable findings or a useful session/compact handoff. Questions, reviews, ordinary edits and unconfirmed proposals need no new record. New installs write notes without an automatic git commit; use `mini-trellis doctor` to check host wiring and `mini-trellis refresh --dry-run` before refreshing assets.
+
+Keep one current rule in the document that already owns it. Preserve conditions with their rules: “when X, do not Y” must not become “never Y.” Unconfirmed scope, exceptions, and implementation choices stay open or are labeled as inference, not added to the contract.
+
+For a confirmed update, use remember to edit the existing topic, verify the saved section once, record the journal link, and check the new entry/index row. Complete these authorized steps in the same turn without asking again between writes. Reuse returned file contents while unchanged instead of repeating reads. Journal-only success is not topic success; report partial writes accurately. New notes follow the requested or discussion language; updates preserve the document language.
+
+For a memory-only update, reply with one short sentence using actual topic and journal Markdown links; expand for conflicts or partial writes. In a development task, include the links briefly with the requested result. Update affected README/docs/spec/research descriptions, including stale implementation status, in the same turn as the code. This maintenance needs no separate remember request or new journal entry.
+
+When recall excerpts already answer the question with source and qualifiers, cite them and stop. Expand only missing context; do not repeat a lookup or fall back to dialogue-only `search` merely to reconfirm sufficient evidence.
+
+Use project knowledge or supply Markdown/text exports when working with earlier ZCode, Kiro, OMP, or Antigravity conversations. To organize selected past sessions or supplied exports into project knowledge, use `mini-trellis-session-insight`, update existing documents, and preserve sources.
+
+mini-trellis does not create or drive tasks.
+
+Managed by mini-trellis. Edits outside this block are preserved.
+<!-- TRELLIS:END -->

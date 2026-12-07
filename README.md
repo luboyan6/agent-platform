@@ -1055,7 +1055,7 @@ collision-resistant directory-safe user IDs before accessing DeerFlow storage.
 The default DeerFlow service topology remains the Gateway-embedded runtime
 described above.
 
-Gateway runs automatically enforce native delivery for artifacts created or modified under `/mnt/user-data/outputs`: `present_files` must present at least one output produced by the current run, and the terminal `run.delivery` receipt must be durably recorded. Virtual artifact paths are resolved within the same authenticated user and thread scope that produced the output before the output-directory boundary is validated. Runs that do not produce output artifacts keep ordinary conversational behavior.
+Gateway runs automatically enforce native delivery for artifacts created or modified under `/mnt/user-data/outputs`: `present_files` must present at least one output produced by the current run, and the terminal `run.delivery` receipt must be durably recorded. OpenSandbox mirrors active outputs before this check. Virtual artifact paths are resolved within the same authenticated user and thread scope that produced the output before the output-directory boundary is validated. Runs that do not produce output artifacts keep ordinary conversational behavior.
 
 Thread-scoped `runs.wait()` calls that finish with `status: error` report the current run error instead of an earlier answer. The asynchronous Python LangGraph SDK raises by default; pass `raise_error=False` to inspect the returned status and error.
 
@@ -1146,7 +1146,13 @@ report `Exit Code: 124`; unsuccessful health checks cannot reclaim a warm sandbo
 Health probes tolerate login-shell output around the `ok` line, and failures log
 the sandbox ID and probe output before replacing the sandbox.
 
-The optional OpenSandbox provider mirrors generated output files to local thread
+The local launcher detects the OpenSandbox SDK extra from `sandbox.use`. An
+explicit `UV_EXTRAS` must include `opensandbox` (e.g. `postgres,opensandbox`)
+to retain the SDK during startup dependency synchronization.
+
+The optional OpenSandbox provider supports per-Agent skill filesystem policies by
+uploading the allowed thread projection before execution and replacing old skills
+on warm reuse. Transfer errors or limits abort the run. It also mirrors generated output files to local thread
 storage at turn completion for Gateway previews and downloads; see its
 [synchronization limits and failure behavior](backend/packages/harness/deerflow/community/opensandbox/README.md#lifecycle-and-contract).
 An invalid UTF-8 filename is skipped without blocking other outputs, and
@@ -1224,7 +1230,7 @@ persisted history pages, including earlier turns outside the loaded view or
 compacted model context. A failed history read stops the export instead of
 downloading a partial transcript. Public demos export their bundled messages.
 
-Capability Center groups plugins by office collaboration, documents and knowledge, search and research, business and data, and development and operations. The directory includes setup references alongside existing MCP configurations and Lark. Recommended integrations and built-in support do not imply an installed or verified connection; the Installed filter shows configured MCP entries and installed Lark only.
+Capability Center groups plugins by office collaboration, documents and knowledge, search and research, business and data, and development and operations. Its workspace sidebar entry is shown only to users with the admin role. The directory includes setup references alongside existing MCP configurations and Lark. Recommended integrations and built-in support do not imply an installed or verified connection; the Installed filter shows configured MCP entries and installed Lark only.
 
 Personal MCP connections configured in the web interface are persisted per user.
 Personal MCP HTTP/SSE connections admitted under the public-network policy load TLS trust off the Gateway event loop, while retaining public-address checks, certificate verification and per-origin connection isolation.
@@ -1267,6 +1273,32 @@ the retrieval service. See the
 [WeKnora MCP deployment and verification guide](backend/docs/WEKNORA_MCP.md).
 For the Windows/WSL direct Agent endpoint setup and frontend test prompts, see
 the [WeKnora Agent MCP Windows guide](docs/WEKNORA_AGENT_MCP_WINDOWS.md).
+
+The [Financial budget MCP service](services/financial_budget_mcp/README.md) currently
+provides authenticated metadata and opt-in, read-only plan/execution tools with
+Gateway role admission and one configured OA query identity. Empty filters add no
+organization restriction and default the date fields to the current Beijing calendar year. It
+starts separately in the foreground with `make financial-budget` using the root `.env`;
+the `Uvicorn running on` line confirms its listener is ready.
+It exchanges one-time codes for tokens and obtains a new code on expiry without
+using refreshToken. Business queries are disabled by default. The current
+[current query contract](.trellis/research/11-23-fanwei-rest-mcp/research/api-inventory.md)
+uses the user-confirmed conditions and exported response columns: 4 plan filters / 31 returned fields and 4 execution
+filters / 44 returned fields. Both queries use only the mainTable node, with source_id/corp_name/begin_date/end_date as
+conditions. The actual date fields are included in the tool output; dates match the plan start/end fields by equality, rather than defining a range. Detail nodes support offset/limit and report omitted counts; detail_limit=0 returns main tables and detail counts only but does not reduce the upstream response. The page_size maximum is an input limit subject to response-size and timeout limits; main-record
+totals remain unknown. Approval technical IDs and the five live OA detail platform IDs are validated and omitted. Other legacy fields are rejected. Each query accepts at most two main records; complete details are in structured `full_records`, while model-visible text contains a bounded slice and its actual continuation counts. Ordinary queries leave main-record totals unknown. Optional start_scan returns the first record, then scans in the background; scan_id reads reuse a bounded process-local cache, and only completed scans expose totals for the collected set, without snapshot consistency guarantees. The 512 KiB upstream limit remains in place. If two records exceed the limit, the standard tool error provides the corresponding single-record page numbers and notes snapshot drift; oversized single records require operator intervention.
+New-schema offline checks passed; the November 27 network/schema repair and current acceptance evidence are in the network guide. Browser and OA-page reconciliation remain separate. Historical OAuth and full Header/Query responses passed. The current WSL deployment uses a persisted eth0 OA route via its real LAN
+gateway, restored by wsl.conf boot.command; per-connection MSS compensation is off. The route was missing again on November 27 and was restored with user approval; cold-boot restoration and the cause of route loss remain unverified. live pagination, filters and
+old-contract local MCP acceptance passed. [Network repair and rollback](services/financial_budget_mcp/docs/NETWORK_ACCEPTANCE.md)
+are documented. The 2026-11-24 acceptance recorded enabled runtime configuration,
+a loopback budget service and successful finance/admin native middleware calls,
+with other roles denied before transport. That acceptance also recorded the
+approved database upgrade and Gateway/frontend/nginx at `http://localhost:8009`.
+At the 2026-11-25 check, budget port 8766 had no listener and the new plan query
+timed out; no services were started during this schema update. [Startup results](services/financial_budget_mcp/docs/GATEWAY_STARTUP.md)
+and [host status](services/financial_budget_mcp/docs/HOST_INTEGRATION.md) distinguish
+validated middleware calls from browser-login acceptance, which remains pending. Its standalone G1 probe
+collects response structure and unit match counts for that acceptance.
 
 Upgrades retain the published Fanwei OIDC migration history alongside upstream
 migrations; Gateway startup converges both branches through the schema-neutral
@@ -1785,6 +1817,47 @@ The Agents gallery header wraps to the available width so its import and create
 actions remain visible beside the compact sidebar on narrow screens.
 
 ### Skills & Tools
+
+The bundled [budget-analysis skill](skills/public/budget-analysis/SKILL.md) builds
+budget execution reports through the existing finance/admin budget MCP tools.
+Its local Python collector checks main-page and detail-slice completion, joins
+business IDs, and exports a ledger, JSON, Markdown, and self-contained HTML/SVG.
+Charts use execution-side values locally without an external chart service.
+Model-output clipping reduces slice sizes; currency conflicts preserve both source
+codes and flag the affected rows without comparing their amounts.
+For this budget integration, the user-confirmed CN/CNY aliases both mean RMB;
+reports retain the original codes alongside the normalized currency. Unverified aggregate
+amounts and overall execution rates remain explicitly uncalculated. Offline and
+live host collection/report validation passed. A real finance chat also displayed
+and downloaded the verified existing reports. Full model-driven page collection
+remains unaccepted due to slow JSON transcription; OA reconciliation is pending.
+See the [implementation record](.trellis/research/11-27-budget-analysis/implement.md).
+
+Budget tools also return a Chinese business view with translated field names and
+documented option labels, RMB display, formatted amounts, Beijing timestamps, and
+business empty-result messages. Internal IDs stay in the raw data for continuation
+and audit. HTML/Markdown/SVG reports use Chinese labels and omit internal IDs;
+JSON/CSV retain exact source values. The chat skill uses the business view; final
+model-written answers still require live chat acceptance after service restart.
+
+The optional [budget conversation extension](examples/deerflow-extension-budget/README.md)
+lets the Agent answer budget questions directly with Chinese tables, exact filtering,
+sorting and subject-level comparisons. It contributes only a model tool, with no budget
+page, navigation, browser actions or result cards. Complete structured MCP attachments
+stay behind a host-bound read-only capability; cached reads recheck native authorization
+and bind continuation state to both owner and conversation. Rankings cover the current
+complete plan only, with explicit coverage and bounded output. Unit aggregates remain
+disabled; organization aliases and missing subject/flow links are never inferred.
+For full reports, its report action programmatically saves genuine complete MCP
+attachments into the current conversation through the host output-file capability.
+The Agent runs the existing skill's `import` validation and report exporter; financial
+JSON is not transcribed by the model. Native budget/write permissions, both terminal
+empty pages, exact values and the existing chat file-delivery path remain required.
+This source change needs an operator-approved runtime upgrade and separate live
+model acceptance; it does not turn the previous partial annual collection into a
+completed report.
+Updating an installed page-based version requires an operator-approved extension upgrade
+and Gateway restart; source changes alone do not update its runtime snapshot.
 
 Agents can call the read-only `inspect_run_status` tool to inspect visible run
 token usage, message and tool-call counts, an approximate context-window fill,

@@ -23,6 +23,9 @@ for the SDK default.
 
 ## Output synchronization
 
+- **Delivery verification mirrors active outputs first.** `sync_outputs` checks
+  the user/thread scope and holds the acquire/release serializer without parking
+  the client. It reuses the same bounded mirror as release.
 - **Release mirrors the output files to the host before it parks the client.**
   It holds the same scope serializer as acquire and keeps the active entry during
   the transfer, so reuse and warm reaping cannot overlap it. A client that was
@@ -38,3 +41,12 @@ for the SDK default.
   replace.** Reject path traversal and an existing linked destination.
 - **Synchronization is best effort.** A failure keeps the previous complete
   copy, and a file deleted in the sandbox stays on the host.
+
+## Agent skill isolation
+
+`supports_agent_skill_isolation` requires strict `sync_agent_skills`: upload only
+the prepared thread projection, replace the old tree before tools execute, and
+propagate errors and size limits. Serialize with acquire/release and verify the
+user/thread ownership. Never substitute the shared skill store for a policy view.
+Archive only regular files with explicit names and modes, skipping symlinks; extract
+into a fresh staging directory before replacing the previous remote view.

@@ -8,17 +8,20 @@ import json
 import logging
 import re
 from collections.abc import Mapping
+from contextlib import nullcontext
 from copy import deepcopy
 from types import MappingProxyType
 
 from deerflow_extension_api.agent_runs import AGENT_RUNS_CONTEXT_KEY
 from deerflow_extension_api.auth import ExtensionPrincipal
-from deerflow_extension_api.plugins import PluginToolResult, ToolContext
+from deerflow_extension_api.plugins import PluginActionError, PluginToolResult, ToolContext
 from jsonschema import Draft202012Validator
 from langchain.tools import ToolRuntime
 from langchain_core.tools import StructuredTool, ToolException
 
 from deerflow.config.plugin_settings import defaults
+from deerflow.extensions.output_files import OutputFilesAccess
+from deerflow.extensions.readonly_mcp import ReadOnlyMCPAccess
 from deerflow.runtime.user_context import resolve_runtime_user_id
 from deerflow.tools.tool_provenance import tag_plugin_tool
 
@@ -91,8 +94,11 @@ def _build_tool(source, plugin, declaration):
                 run_id=context.get("run_id"),
                 agent_runs=runs.for_plugin(plugin.namespace) if runs is not None else None,
             )
-            async with asyncio.timeout(30):
-                result = await declaration.handler(MappingProxyType(payload), tool_context)
+            mcp_scope = ReadOnlyMCPAccess(context, plugin.readonly_mcp_tools) if plugin.readonly_mcp_tools else nullcontext()
+            async with asyncio.timeout(30), mcp_scope as mcp_access, OutputFilesAccess(runtime) as output_files:
+                from dataclasses import replace
+
+                result = await declaration.handler(MappingProxyType(payload), replace(tool_context, readonly_mcp=mcp_access, output_files=output_files))
             if declaration.response_format == "content_and_artifact":
                 if not isinstance(result, PluginToolResult) or not isinstance(result.content, str) or (result.artifact is not None and not isinstance(result.artifact, Mapping)):
                     raise TypeError("Expected PluginToolResult with text and a JSON object artifact")
@@ -110,6 +116,8 @@ def _build_tool(source, plugin, declaration):
             if len(encoded.encode()) > 64 * 1024:
                 raise ToolException("Plugin result exceeds 64 KiB.")
             return encoded
+        except PluginActionError as exc:
+            raise ToolException(str(exc)) from None
         except ToolException:
             raise
         except Exception as exc:

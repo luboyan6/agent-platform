@@ -4,6 +4,15 @@
     "my_package.mcp.auth:build_auth_interceptor"
   ],
   "mcpServers": {
+    "financial_budget": {
+      "enabled": false,
+      "type": "http",
+      "url": "http://127.0.0.1:8766/mcp",
+      "headers": {"X-MCP-Auth-Token": "$FINANCIAL_MCP_USER_TOKEN"},
+      "tool_name_prefix": true,
+      "session_init_timeout": 30,
+      "description": "只读资金预算计划与执行明细；统一 OA 身份，Gateway 原生角色准入。"
+    },
     "weknora-ai": {
       "enabled": false,
       "type": "http",

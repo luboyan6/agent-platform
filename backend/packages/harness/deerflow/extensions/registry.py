@@ -115,6 +115,12 @@ class ExtensionRegistry(ExtensionRegistryContract):
             raise ValueError("Unsupported plugin contract")
         if not contribution.frontend and not contribution.backend and not contribution.tools:
             raise ValueError("A plugin must contribute a browser module, backend action or tool")
+        if (
+            len(contribution.readonly_mcp_tools) > 32
+            or len(set(contribution.readonly_mcp_tools)) != len(contribution.readonly_mcp_tools)
+            or any(len(pair) != 2 or any(not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", value) for value in pair) for pair in contribution.readonly_mcp_tools)
+        ):
+            raise ValueError("Read-only MCP declarations require unique server/tool pairs")
         from deerflow.extensions.plugin_tools import validate_schema
 
         tool_names = set()

@@ -77,3 +77,4 @@ config.yaml.bak
 .codex/
 .agents/
 .extensions_config.json.lock
+/skills/custom/

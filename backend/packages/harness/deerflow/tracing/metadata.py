@@ -1,10 +1,10 @@
 """Langfuse trace-attribute metadata builders.
 
-The Langfuse v4 ``langchain.CallbackHandler`` lifts a fixed set of reserved
-keys from ``RunnableConfig.metadata`` onto the root trace:
+The Langfuse SDK v5 ``langchain.CallbackHandler`` propagates reserved keys
+from root ``RunnableConfig.metadata`` to the root and child observations:
 
 - ``langfuse_session_id`` → groups traces (LangGraph thread → Langfuse Session)
-- ``langfuse_user_id``    → trace user_id (powers the Users page)
+- ``langfuse_user_id``    → observation user_id (powers the Users page)
 - ``langfuse_trace_name`` → human-readable trace name
 - ``langfuse_tags``       → trace tags
 

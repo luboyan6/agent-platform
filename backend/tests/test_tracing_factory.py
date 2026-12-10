@@ -164,7 +164,7 @@ def test_create_langfuse_handler_initializes_client_before_handler(monkeypatch):
             {
                 "secret_key": "sk-lf-test",
                 "public_key": "pk-lf-test",
-                "host": "https://langfuse.example.com",
+                "base_url": "https://langfuse.example.com",
             },
         ),
         (

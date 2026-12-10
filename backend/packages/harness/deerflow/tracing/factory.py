@@ -24,12 +24,12 @@ def _create_langfuse_handler(config) -> Any:
     from langfuse import Langfuse
     from langfuse.langchain import CallbackHandler as LangfuseCallbackHandler
 
-    # langfuse>=4 initializes project-specific credentials through the client
+    # Initialize project-specific credentials through the SDK client
     # singleton; the LangChain callback then attaches to that configured client.
     Langfuse(
         secret_key=config.secret_key,
         public_key=config.public_key,
-        host=config.host,
+        base_url=config.host,
     )
     return LangfuseCallbackHandler(public_key=config.public_key)
 

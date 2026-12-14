@@ -1706,7 +1706,7 @@ LANGFUSE_SECRET_KEY=sk-lf-xxxxxxxxxxxxxxxx
 LANGFUSE_BASE_URL=https://cloud.langfuse.com
 ```
 
-If you are using a self-hosted Langfuse instance, set `LANGFUSE_BASE_URL` to your deployment URL.
+If you are using a self-hosted Langfuse instance, set `LANGFUSE_BASE_URL` to your deployment URL. Python SDK v5 (locked to 5.3.0) requires Langfuse Cloud or self-hosted Langfuse >=4.59.0. See the [4.95.0 upgrade and verification record](docs/guide/langfuse-upgrade-2026-12-10.md).
 
 **Trace correlation fields.** Every agent run is annotated with Langfuse's reserved trace attributes so the Sessions and Users pages light up automatically:
 
@@ -1715,6 +1715,8 @@ If you are using a self-hosted Langfuse instance, set `LANGFUSE_BASE_URL` to you
 - `trace_name` = assistant id (defaults to `lead-agent`)
 - `tags` = `[env:<DEER_FLOW_ENV>, model:<model_name>]` (built-in Gateway lead-agent and embedded client runs tag the selected model after default or fallback resolution; custom graph factories may only provide the requested model; the environment tag is omitted when unset)
 - `metadata.deerflow_trace_id` = DeerFlow request correlation id, matching `X-Trace-Id` when request trace correlation is enabled
+
+The SDK propagates these attributes to root and child observations, including generations. Overall input/output belongs to the root observation; use observations API v2 for reads.
 
 These are injected into `RunnableConfig.metadata` at the graph invocation root for both the gateway path (`runtime/runs/worker.py::run_agent`) and the embedded path (`client.py::DeerFlowClient.stream`), so any LangChain-compatible callback can read them. Set `DEER_FLOW_ENV` (or `ENVIRONMENT`) to tag traces by deployment environment.
 

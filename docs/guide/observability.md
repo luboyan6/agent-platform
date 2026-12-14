@@ -68,6 +68,8 @@ LANGSMITH_PROJECT=xxx
 
 ## Langfuse Tracing
 
+Deployment evidence and remaining server migration work: [4.95.0 upgrade record](langfuse-upgrade-2026-12-10.md).
+
 DeerFlow also supports [Langfuse](https://langfuse.com) observability for LangChain-compatible runs.
 
 Add the following to your `.env` file:
@@ -79,7 +81,7 @@ LANGFUSE_SECRET_KEY=sk-lf-xxxxxxxxxxxxxxxx
 LANGFUSE_BASE_URL=https://cloud.langfuse.com
 ```
 
-If you are using a self-hosted Langfuse instance, set `LANGFUSE_BASE_URL` to your deployment URL.
+If you are using a self-hosted Langfuse instance, set `LANGFUSE_BASE_URL` to your deployment URL. DeerFlow uses Python SDK v5 (locked to 5.3.0), requiring Langfuse Cloud or self-hosted Langfuse >=4.59.0; server 4.95.0 is supported. Server and SDK versions are independent. Existing project keys and the deployment URL remain valid. After updating the locked backend dependencies, restart the Gateway to load the new SDK.
 
 **Trace correlation fields.** Every agent run is annotated with Langfuse's reserved trace attributes so the Sessions and Users pages light up automatically:
 
@@ -88,6 +90,8 @@ If you are using a self-hosted Langfuse instance, set `LANGFUSE_BASE_URL` to you
 - `trace_name` = assistant id (defaults to `lead-agent`)
 - `tags` = `[env:<DEER_FLOW_ENV>, model:<model_name>]` (built-in Gateway lead-agent and embedded client runs tag the selected model after default or fallback resolution; custom graph factories may only provide the requested model; the environment tag is omitted when unset)
 - `metadata.deerflow_trace_id` = DeerFlow request correlation id, matching `X-Trace-Id` when request trace correlation is enabled
+
+The SDK propagates these attributes to the root and child observations, including token-bearing generations. Overall input/output belongs to the root observation; integrations and evaluators should use the observations API v2 rather than legacy trace reads or trace input/output. The SDK default span filter exports Langfuse and LLM spans; unrelated infrastructure spans are excluded. `LANGFUSE_TRACING_ENVIRONMENT` and `LANGFUSE_RELEASE` optionally set the SDK environment and application release.
 
 These are injected into `RunnableConfig.metadata` at the graph invocation root for both the gateway path (`runtime/runs/worker.py::run_agent`) and the embedded path (`client.py::DeerFlowClient.stream`), so any LangChain-compatible callback can read them. Set `DEER_FLOW_ENV` (or `ENVIRONMENT`) to tag traces by deployment environment.
 

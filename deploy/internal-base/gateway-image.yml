@@ -1,0 +1,4 @@
+services:
+  gateway:
+    image: xiaoe/internal-gateway:2026.12.17-01
+    pull_policy: never

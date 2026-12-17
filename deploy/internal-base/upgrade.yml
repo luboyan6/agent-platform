@@ -1,0 +1,20 @@
+# Merge with the installed Compose project. Compose paths use the first file's directory.
+services:
+  gateway:
+    image: xiaoe/internal-gateway:2026.12.17-01
+    environment:
+      DEER_FLOW_ENV_FILE: /app/.env
+      GPUSTACK_BASE_URL: !reset null
+      GPUSTACK_API_KEY: !reset null
+      OPEN_SANDBOX_API_KEY: !reset null
+      LANGFUSE_TRACING: !reset null
+    volumes:
+      - ./RELEASE_DIR/runtime/.env:/app/.env:ro
+      - ./RELEASE_DIR/config:/app/config
+      - ./RELEASE_DIR/skills:/app/skills:ro
+  frontend:
+    environment:
+      BETTER_AUTH_SECRET: !reset null
+      BETTER_AUTH_URL: !reset null
+    volumes:
+      - ./RELEASE_DIR/runtime/.env:/app/frontend/.env.local:ro

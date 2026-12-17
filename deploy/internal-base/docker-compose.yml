@@ -1,0 +1,186 @@
+name: xiaoe-internal
+x-health: &health
+  interval: 5s
+  timeout: 4s
+  retries: 30
+  start_period: 15s
+
+x-lf-env: &lf-env
+  DATABASE_URL: postgresql://langfuse:${LF_DB_PASSWORD:?}@postgres:5432/langfuse
+  REDIS_CONNECTION_STRING: redis://:${REDIS_PASSWORD:?}@redis:6379/1
+  NEXTAUTH_URL: http://192.168.1.202:17300
+  SALT: ${LF_SALT:?}
+  ENCRYPTION_KEY: ${LF_ENCRYPTION_KEY:?}
+  TELEMETRY_ENABLED: "false"
+  CLICKHOUSE_URL: http://clickhouse:8123
+  CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+  CLICKHOUSE_CLUSTER_ENABLED: "false"
+  CLICKHOUSE_USER: langfuse
+  CLICKHOUSE_PASSWORD: ${CH_PASSWORD:?}
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+  LANGFUSE_S3_EVENT_UPLOAD_REGION: us-east-1
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${MINIO_PASSWORD:?}
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:9000
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+  LANGFUSE_S3_MEDIA_UPLOAD_REGION: us-east-1
+  LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: langfuse
+  LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: ${MINIO_PASSWORD:?}
+  LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://192.168.1.202:17900
+  LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+
+x-lf-deps: &lf-deps
+  postgres: {condition: service_healthy}
+  redis: {condition: service_healthy}
+  clickhouse: {condition: service_healthy}
+  minio: {condition: service_healthy}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${PG_ROOT_PASSWORD:?}
+      APP_PASSWORD: ${APP_DB_PASSWORD:?}
+      LF_PASSWORD: ${LF_DB_PASSWORD:?}
+    volumes:
+      - pg:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/10-agent.sql:ro
+    healthcheck:
+      <<: *health
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$$APP_PASSWORD" psql -h 127.0.0.1 -U deerflow -d deerflow -c 'SELECT 1' &&
+          PGPASSWORD="$$LF_PASSWORD" psql -h 127.0.0.1 -U langfuse -d langfuse -c 'SELECT 1'
+
+  redis:
+    image: redis:7.0-alpine
+    restart: unless-stopped
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?}
+    command: [sh, -ec, 'exec redis-server --appendonly yes --requirepass "$$REDISCLI_AUTH"']
+    volumes: [redis:/data]
+    healthcheck:
+      <<: *health
+      test: [CMD, redis-cli, ping]
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8.60.11
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_USER: langfuse
+      CLICKHOUSE_PASSWORD: ${CH_PASSWORD:?}
+      CLICKHOUSE_DB: default
+    volumes: [ch:/var/lib/clickhouse]
+    healthcheck:
+      <<: *health
+      test: [CMD, wget, -q, --spider, http://127.0.0.1:8123/ping]
+
+  minio:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: langfuse
+      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:?}
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - mkdir -p /data/langfuse && exec minio server --address ":9000" --console-address ":9001" /data
+    ports: ["192.168.1.202:17900:9000"]
+    volumes: [objects:/data]
+    healthcheck:
+      <<: *health
+      test: [CMD, mc, ready, local]
+
+  langfuse:
+    image: langfuse/langfuse:4.99.0
+    restart: unless-stopped
+    depends_on: *lf-deps
+    ports: ["192.168.1.202:17300:3000"]
+    environment:
+      <<: *lf-env
+      HOSTNAME: 0.0.0.0
+      NEXTAUTH_SECRET: ${LF_AUTH_SECRET:?}
+      LANGFUSE_INIT_ORG_ID: xiaoe
+      LANGFUSE_INIT_ORG_NAME: XiaoE
+      LANGFUSE_INIT_PROJECT_ID: internal-base
+      LANGFUSE_INIT_PROJECT_NAME: internal-base
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: pk-lf-${LF_PUBLIC:?}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: sk-lf-${LF_SECRET:?}
+      LANGFUSE_INIT_USER_EMAIL: ${LF_ADMIN_EMAIL:?}
+      LANGFUSE_INIT_USER_NAME: Admin
+      LANGFUSE_INIT_USER_PASSWORD: ${LF_ADMIN_PASSWORD:?}
+    healthcheck:
+      <<: *health
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/public/health').then(r=>process.exit(r.ok?0:1))"]
+
+  langfuse-worker:
+    image: langfuse/langfuse-worker:4.99.0
+    restart: unless-stopped
+    depends_on:
+      <<: *lf-deps
+      langfuse: {condition: service_healthy}
+    environment: *lf-env
+
+  gateway:
+    image: xiaoe/internal-gateway:2026.12.17-01
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 90s
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    environment:
+      DEER_FLOW_HOME: /app/backend/.deer-flow
+      DEER_FLOW_PROJECT_ROOT: /app
+      DEER_FLOW_ENV_FILE: /app/.env
+      DEER_FLOW_CONFIG_PATH: /app/config/config.yaml
+      DEER_FLOW_EXTENSIONS_CONFIG_PATH: /app/config/extensions_config.json
+      DEER_FLOW_INTERNAL_AUTH_TOKEN: ${INTERNAL_TOKEN:?}
+      AUTH_TRUSTED_PROXIES: nginx
+      DATABASE_URL: postgresql://deerflow:${APP_DB_PASSWORD:?}@postgres:5432/deerflow
+      DEER_FLOW_STREAM_BRIDGE_REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/0
+      LANGFUSE_BASE_URL: http://langfuse:3000
+      LANGFUSE_PUBLIC_KEY: pk-lf-${LF_PUBLIC:?}
+      LANGFUSE_SECRET_KEY: sk-lf-${LF_SECRET:?}
+    volumes:
+      - ./runtime/.env:/app/.env:ro
+      - ./config:/app/config
+      - ./skills:/app/skills:ro
+      - home:/app/backend/.deer-flow
+    healthcheck:
+      <<: *health
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health/ready',timeout=3)"]
+
+  frontend:
+    volumes:
+      - ./runtime/.env:/app/frontend/.env.local:ro
+    image: xiaoe/internal-frontend:2026.12.16-01
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      DEER_FLOW_INTERNAL_GATEWAY_BASE_URL: http://gateway:8001
+    healthcheck:
+      <<: *health
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1))"]
+
+  nginx:
+    image: nginx:1.31.2-alpine
+    restart: unless-stopped
+    depends_on:
+      frontend: {condition: service_healthy}
+      gateway: {condition: service_healthy}
+    ports: ["192.168.1.202:17009:2026"]
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+
+volumes:
+  pg:
+  redis:
+  ch:
+  objects:
+  home:

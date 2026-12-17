@@ -1,0 +1,65 @@
+{
+  "middlewares": [],
+  "mcpInterceptors": [],
+  "mcpServers": {
+    "parallel-search": {
+      "enabled": false,
+      "type": "http",
+      "url": "https://search.parallel.ai/mcp",
+      "description": "Optional anonymous Parallel Search tools for web search and fetching requested URLs"
+    }
+  },
+  "skills": {
+    "academic-paper-review": {
+      "enabled": false
+    },
+    "bootstrap": {
+      "enabled": false
+    },
+    "claude-to-deerflow": {
+      "enabled": false
+    },
+    "code-documentation": {
+      "enabled": false
+    },
+    "video-generation": {
+      "enabled": false
+    },
+    "web-design-guidelines": {
+      "enabled": false
+    },
+    "vercel-deploy": {
+      "enabled": false
+    },
+    "systematic-literature-review": {
+      "enabled": false
+    },
+    "podcast-generation": {
+      "enabled": false
+    },
+    "ppt-generation": {
+      "enabled": false
+    },
+    "music-generation": {
+      "enabled": false
+    },
+    "image-generation": {
+      "enabled": false
+    },
+    "github-deep-research": {
+      "enabled": false
+    },
+    "frontend-design": {
+      "enabled": false
+    },
+    "find-skills": {
+      "enabled": false
+    },
+    "surprise-me": {
+      "enabled": false
+    },
+    "newsletter-generation": {
+      "enabled": false
+    }
+  }
+}

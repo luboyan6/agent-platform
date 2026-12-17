@@ -10,6 +10,8 @@ import {
 import {
   memo,
   useCallback,
+  useContext,
+  useEffect,
   useId,
   useMemo,
   useState,
@@ -474,21 +476,44 @@ export function MessageListItem({
   );
 }
 
-/**
- * Custom image component that handles artifact URLs
- */
+// A sandbox output can become readable after its Markdown has streamed.
+const IMAGE_RETRY_DELAYS = [500, 1500, 3000, 5000];
+
+function ArtifactImage(props: ImgHTMLAttributes<HTMLImageElement>) {
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const delay = IMAGE_RETRY_DELAYS[attempt];
+    if (!failed || delay === undefined) return;
+    const timer = window.setTimeout(() => {
+      setFailed(false);
+      setAttempt(attempt + 1);
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [attempt, failed]);
+
+  return (
+    <img
+      {...props}
+      key={attempt}
+      alt={props.alt}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 function MessageImage({
   src,
   alt,
   threadId,
-  artifactPaths,
   maxWidth = "90%",
   ...props
 }: React.ImgHTMLAttributes<HTMLImageElement> & {
   threadId: string;
-  artifactPaths: readonly string[];
   maxWidth?: string;
 }) {
+  const artifactPaths = useContext(MessageArtifactPathsContext) ?? [];
   if (!src) return null;
 
   // `maxWidth` is applied inline rather than through a `max-w-[${maxWidth}]`
@@ -513,9 +538,12 @@ function MessageImage({
 
   const url = resolveMessageImageURL(src, threadId, artifactPaths);
 
+  const ImageTag = url !== src ? ArtifactImage : "img";
+
   return (
     <a href={url} target="_blank" rel="noopener noreferrer">
-      <img
+      <ImageTag
+        key={url}
         {...props}
         className={imgClassName}
         style={imgStyle}
@@ -602,16 +630,11 @@ function MessageContent_({
   const components = useMemo(
     () => ({
       img: (props: ImgHTMLAttributes<HTMLImageElement>) => (
-        <MessageImage
-          {...props}
-          threadId={threadId}
-          artifactPaths={artifactPaths}
-          maxWidth="90%"
-        />
+        <MessageImage {...props} threadId={threadId} maxWidth="90%" />
       ),
       a: createMarkdownLinkComponent(threadId, knowledgeSources),
     }),
-    [artifactPaths, threadId, knowledgeSources],
+    [threadId, knowledgeSources],
   );
 
   const rawContent = extractContentFromMessage(message);

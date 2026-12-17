@@ -25,7 +25,18 @@ import * as messageUtils from "@/core/messages/utils";
 // legitimately re-runs useMemo factories, which would make call counts
 // depend on microtask timing instead of the memo's own deps.
 rs.mock("@/components/workspace/messages/markdown-content", () => ({
-  MarkdownContent: () => null,
+  MarkdownContent: ({
+    content,
+    components,
+  }: {
+    content: string;
+    components: {
+      img: React.ComponentType<React.ImgHTMLAttributes<HTMLImageElement>>;
+    };
+  }) =>
+    content === "chart fixture" ? (
+      <components.img src="/mnt/user-data/outputs/chart.png" alt="Sales" />
+    ) : null,
 }));
 
 // Count calls to the copy-data derivation itself. The render path reads the
@@ -74,6 +85,33 @@ function renderRow(
 afterEach(cleanup);
 afterEach(() => {
   copyDataCalls.mockClear();
+});
+
+it("retries a failed output image without refreshing the conversation", () => {
+  rs.useFakeTimers();
+  try {
+    const message = makeMessage("ai");
+    message.content = "chart fixture";
+    renderRow(message, { showCopyButton: false });
+    const image = () => screen.getByRole("img", { name: "Sales" });
+    const first = image();
+    fireEvent.error(first);
+    act(() => {
+      rs.advanceTimersByTime(500);
+    });
+    const retry = image();
+    expect(retry).not.toBe(first);
+    expect(retry.getAttribute("src")).toBe(
+      "/api/threads/thread-1/artifacts/mnt/user-data/outputs/chart.png",
+    );
+    fireEvent.load(retry);
+    act(() => {
+      rs.advanceTimersByTime(10000);
+    });
+    expect(image()).toBe(retry);
+  } finally {
+    rs.useRealTimers();
+  }
 });
 
 describe("MessageListItem edit shortcuts during IME composition", () => {

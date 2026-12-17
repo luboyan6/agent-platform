@@ -362,7 +362,7 @@ authorization:
           tools:
             allow: [bash, web_search, web_fetch, image_search, ls, read_file, glob, grep, write_file, str_replace, present_files, ask_clarification, view_image, list_uploaded_files]
           routes:
-            allow: ['threads:read', 'threads:write', 'threads:delete', 'runs:create', 'runs:read', 'runs:cancel']
+            allow: ['threads:read', 'threads:write', 'threads:delete', 'runs:create', 'runs:read', 'runs:cancel', 'memory:read', 'memory:write']
           models:
             allow: '*'
           sandbox:
@@ -377,7 +377,7 @@ authorization:
           tools:
             allow: [web_search, web_fetch, image_search, ls, read_file, glob, grep, write_file, str_replace, present_files, ask_clarification, view_image, list_uploaded_files, bash]
           routes:
-            allow: ['threads:read', 'threads:write', 'threads:delete', 'runs:create', 'runs:read', 'runs:cancel']
+            allow: ['threads:read', 'threads:write', 'threads:delete', 'runs:create', 'runs:read', 'runs:cancel', 'memory:read', 'memory:write']
           models:
             allow: '*'
           sandbox:
@@ -392,7 +392,7 @@ authorization:
           tools:
             allow: [web_search, web_fetch, image_search, ls, read_file, glob, grep, write_file, str_replace, present_files, ask_clarification, view_image, list_uploaded_files, bash]
           routes:
-            allow: ['threads:read', 'threads:write', 'threads:delete', 'runs:create', 'runs:read', 'runs:cancel']
+            allow: ['threads:read', 'threads:write', 'threads:delete', 'runs:create', 'runs:read', 'runs:cancel', 'memory:read', 'memory:write']
           models:
             allow: '*'
           sandbox:
@@ -407,7 +407,7 @@ authorization:
           tools:
             allow: [bash, web_search, web_fetch, image_search, ls, read_file, glob, grep, write_file, str_replace, present_files, ask_clarification, view_image, list_uploaded_files]
           routes:
-            allow: ['threads:read', 'threads:write', 'threads:delete', 'runs:create', 'runs:read', 'runs:cancel']
+            allow: ['threads:read', 'threads:write', 'threads:delete', 'runs:create', 'runs:read', 'runs:cancel', 'memory:read', 'memory:write']
           models:
             allow: '*'
           sandbox:
@@ -422,7 +422,7 @@ authorization:
           tools:
             allow: [bash, web_search, web_fetch, image_search, ls, read_file, glob, grep, write_file, str_replace, present_files, ask_clarification, view_image, list_uploaded_files]
           routes:
-            allow: ['threads:read', 'threads:write', 'threads:delete', 'runs:create', 'runs:read', 'runs:cancel']
+            allow: ['threads:read', 'threads:write', 'threads:delete', 'runs:create', 'runs:read', 'runs:cancel', 'memory:read', 'memory:write']
           models:
             allow: '*'
           sandbox:
@@ -437,7 +437,7 @@ authorization:
           tools:
             allow: [web_search, web_fetch, image_search, bash, ls, read_file, glob, grep, write_file, str_replace, present_files, ask_clarification, view_image, list_uploaded_files]
           routes:
-            allow: ['threads:read', 'threads:write', 'threads:delete', 'runs:create', 'runs:read', 'runs:cancel']
+            allow: ['threads:read', 'threads:write', 'threads:delete', 'runs:create', 'runs:read', 'runs:cancel', 'memory:read', 'memory:write']
           models:
             allow: '*'
           sandbox:

@@ -331,7 +331,10 @@ export function ProjectsSection() {
 
       {/* New project dialog */}
       <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent
+          className="sm:max-w-[425px]"
+          aria-describedby={undefined}
+        >
           <DialogHeader>
             <DialogTitle>{t.projects.newProject}</DialogTitle>
           </DialogHeader>

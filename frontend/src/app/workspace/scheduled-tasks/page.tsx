@@ -28,6 +28,7 @@ import {
   WorkspaceContainer,
   WorkspaceHeader,
 } from "@/components/workspace/workspace-container";
+import { useAuth } from "@/core/auth/AuthProvider";
 import { useScheduledTasksFeature } from "@/core/features/hooks";
 import { useI18n } from "@/core/i18n/hooks";
 import {
@@ -49,6 +50,24 @@ function inTab(task: ScheduledTask, tab: StatusTab): boolean {
 }
 
 export default function ScheduledTasksPage() {
+  const { user } = useAuth();
+  const router = useRouter();
+  const isAdmin = user?.system_role === "admin";
+
+  useEffect(() => {
+    if (!isAdmin) {
+      router.replace("/workspace/chats");
+    }
+  }, [isAdmin, router]);
+
+  if (!isAdmin) {
+    return null;
+  }
+
+  return <ScheduledTasksContent />;
+}
+
+function ScheduledTasksContent() {
   const { t, locale } = useI18n();
   const st = t.scheduledTasks;
   const router = useRouter();

@@ -88,3 +88,51 @@ describe("WorkspaceNavChatList capability center gating", () => {
     ).toBeNull();
   });
 });
+
+describe("WorkspaceNavChatList agents menu gating", () => {
+  it("shows the agents link to admins", () => {
+    renderWithRole("admin");
+    const link = screen.getByRole("link", { name: enUS.sidebar.agents });
+    expect(link.getAttribute("href")).toBe("/workspace/agents");
+  });
+
+  it("hides the agents link from regular users", () => {
+    renderWithRole("user");
+    expect(
+      screen.queryByRole("link", { name: enUS.sidebar.agents }),
+    ).toBeNull();
+    expect(screen.getByRole("link", { name: enUS.sidebar.chats })).toBeTruthy();
+  });
+
+  it("hides the agents link when signed out", () => {
+    renderWithRole(null);
+    expect(
+      screen.queryByRole("link", { name: enUS.sidebar.agents }),
+    ).toBeNull();
+  });
+});
+
+describe("WorkspaceNavChatList scheduled tasks menu gating", () => {
+  it("shows the scheduled tasks link to admins", () => {
+    renderWithRole("admin");
+    const link = screen.getByRole("link", {
+      name: enUS.sidebar.scheduledTasks,
+    });
+    expect(link.getAttribute("href")).toBe("/workspace/scheduled-tasks");
+  });
+
+  it("hides the scheduled tasks link from regular users", () => {
+    renderWithRole("user");
+    expect(
+      screen.queryByRole("link", { name: enUS.sidebar.scheduledTasks }),
+    ).toBeNull();
+    expect(screen.getByRole("link", { name: enUS.sidebar.chats })).toBeTruthy();
+  });
+
+  it("hides the scheduled tasks link when signed out", () => {
+    renderWithRole(null);
+    expect(
+      screen.queryByRole("link", { name: enUS.sidebar.scheduledTasks }),
+    ).toBeNull();
+  });
+});

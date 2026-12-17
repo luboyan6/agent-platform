@@ -144,5 +144,6 @@ function nameOfSegment(
   if (segment === "scheduled-tasks") return t.sidebar.scheduledTasks;
   if (segment === "agents") return t.sidebar.agents;
   if (segment === "usage") return t.usage.title;
+  if (segment === "trash") return t.trash.title;
   return segment[0]?.toUpperCase() + segment.slice(1);
 }

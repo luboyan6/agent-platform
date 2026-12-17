@@ -163,13 +163,15 @@ export function SettingsDialog(props: SettingsDialogProps) {
         icon: UsersRoundIcon,
       },
     ];
-    // User management, channels and subagents are admin-only, so the entry
-    // points are hidden from other roles; the pages still guard independently
-    // in case a stale dialog store ever activates one of these sections.
+    // Shared model management, user management, channels and subagents are
+    // admin-only, so the entry points are hidden from other roles; the pages
+    // still guard independently in case a stale dialog store ever activates
+    // one of these sections.
     return isAdmin
       ? items
       : items.filter(
           (item) =>
+            item.id !== "models" &&
             item.id !== "users" &&
             item.id !== "channels" &&
             item.id !== "subagents",

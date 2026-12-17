@@ -21,6 +21,7 @@ import { loadScheduledThread } from "../../helpers/scheduled-fixtures";
 
 const api = rs.hoisted(() => ({ fetchThreadScheduledTasks: rs.fn() }));
 const feature = rs.hoisted(() => ({ available: true }));
+const auth = rs.hoisted(() => ({ role: "admin" as "admin" | "user" }));
 
 rs.mock("@/core/scheduled-tasks/api", () => ({
   ...api,
@@ -40,6 +41,11 @@ rs.mock("@/core/features", () => ({
     toolEnabled: true,
     minIntervalSeconds: 60,
     isLoading: false,
+  }),
+}));
+rs.mock("@/core/auth/AuthProvider", () => ({
+  useAuth: () => ({
+    user: { id: "u-1", system_role: auth.role, permissions: undefined },
   }),
 }));
 rs.mock("next/link", () => ({
@@ -62,6 +68,7 @@ const clients: QueryClient[] = [];
 
 beforeEach(() => {
   feature.available = true;
+  auth.role = "admin";
 });
 afterEach(() => {
   cleanup();
@@ -124,6 +131,15 @@ function renderButton(locale: "en-US" | "zh-CN" = "en-US") {
 const button = () => screen.queryByTestId("thread-scheduled-tasks-button");
 
 describe("ThreadScheduledTasksButton", () => {
+  test("is hidden and does not fetch for regular users", async () => {
+    auth.role = "user";
+    api.fetchThreadScheduledTasks.mockResolvedValue([row("task-a", "origin")]);
+    renderButton();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(button()).toBeNull();
+    expect(api.fetchThreadScheduledTasks).not.toHaveBeenCalled();
+  });
+
   test("is hidden for a chat without tasks", async () => {
     api.fetchThreadScheduledTasks.mockResolvedValue([]);
     renderButton();

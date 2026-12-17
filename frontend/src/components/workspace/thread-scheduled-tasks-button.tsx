@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { fill } from "@/components/workspace/scheduled-tasks/shared";
+import { useAuth } from "@/core/auth/AuthProvider";
 import { useScheduledTasksFeature } from "@/core/features";
 import { useI18n } from "@/core/i18n/hooks";
 import { useThreadScheduledTasks } from "@/core/scheduled-tasks/hooks";
@@ -46,11 +47,13 @@ export function threadScheduledTasksTarget(
  */
 export function ThreadScheduledTasksButton({ threadId }: { threadId: string }) {
   const { t } = useI18n();
+  const { user } = useAuth();
+  const isAdmin = user?.system_role === "admin";
   const feature = useScheduledTasksFeature();
   const query = useThreadScheduledTasks(threadId, {
-    enabled: feature.available,
+    enabled: feature.available && isAdmin,
   });
-  if (!feature.available || query.isError || !query.data) {
+  if (!isAdmin || !feature.available || query.isError || !query.data) {
     return null;
   }
   const target = threadScheduledTasksTarget(threadId, query.data);

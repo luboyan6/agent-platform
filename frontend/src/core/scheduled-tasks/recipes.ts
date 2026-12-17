@@ -1,6 +1,6 @@
 import type { ScheduleValue } from "@/components/workspace/scheduled-task-schedule-input";
 
-export type RecipeTitleKey = "trending" | "news" | "issues" | "weekly";
+export type RecipeTitleKey = "news" | "weekly";
 
 export type Recipe = {
   id: string;
@@ -17,29 +17,9 @@ export type Recipe = {
 // instructions after applying the recipe.
 export const RECIPES: Recipe[] = [
   {
-    id: "trending",
-    icon: "🔥",
-    titleKey: "trending",
-    schedule: {
-      schedule_type: "cron",
-      schedule_spec: { cron: "0 9 * * *" },
-      timezone: "",
-    },
-  },
-  {
     id: "news",
     icon: "📰",
     titleKey: "news",
-    schedule: {
-      schedule_type: "cron",
-      schedule_spec: { cron: "0 9 * * *" },
-      timezone: "",
-    },
-  },
-  {
-    id: "issues",
-    icon: "🏷️",
-    titleKey: "issues",
     schedule: {
       schedule_type: "cron",
       schedule_spec: { cron: "0 9 * * *" },

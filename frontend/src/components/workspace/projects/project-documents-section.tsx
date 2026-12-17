@@ -546,7 +546,10 @@ function DocumentPreviewDialog({
       open={document !== null}
       onOpenChange={(open) => !open && onClose()}
     >
-      <DialogContent className="flex h-[70vh] flex-col sm:max-w-[720px]">
+      <DialogContent
+        className="flex h-[70vh] flex-col sm:max-w-[720px]"
+        aria-describedby={undefined}
+      >
         <DialogHeader>
           <DialogTitle className="truncate">{document?.name ?? ""}</DialogTitle>
         </DialogHeader>
@@ -930,7 +933,10 @@ function ConversationFileGroup({
         open={saveTarget !== null}
         onOpenChange={(open) => !open && setSaveTarget(null)}
       >
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent
+          className="sm:max-w-[425px]"
+          aria-describedby={undefined}
+        >
           <DialogHeader>
             <DialogTitle>{t.projects.saveToProject}</DialogTitle>
           </DialogHeader>

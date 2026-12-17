@@ -124,6 +124,7 @@ function mount(withPicker = false) {
 test("non-admin cannot load credentials configuration or add models", () => {
   rs.mocked(useAuth).mockReturnValue(auth("user"));
   mount();
+  expect(screen.getByText(enUS.settings.models.adminOnly)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Add model" })).toBeNull();
   expect(loadManagedModels).not.toHaveBeenCalled();
   expect(loadManagedModelProviders).not.toHaveBeenCalled();

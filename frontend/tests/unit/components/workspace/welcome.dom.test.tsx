@@ -56,7 +56,7 @@ describe("Welcome", () => {
     expect(icon.querySelector("svg")?.getAttribute("class")).toContain(
       "calendar",
     );
-    expect(screen.getByText(zhCN.welcome.description)).toBeTruthy();
+    expect(screen.queryByText(zhCN.welcome.description)).toBeNull();
   });
 
   it("uses the rocket icon in ultra mode and keeps the date label", () => {

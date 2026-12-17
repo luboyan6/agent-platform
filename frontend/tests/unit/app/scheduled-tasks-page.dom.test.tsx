@@ -13,6 +13,7 @@ import type { PropsWithChildren, ReactNode } from "react";
 const mocks = rs.hoisted(() => ({
   search: "",
   replace: rs.fn(),
+  role: "admin" as "admin" | "user",
   fetchTasks: rs.fn(),
   fetchThreadTasks: rs.fn(),
   feature: {
@@ -52,6 +53,11 @@ rs.mock("@/components/workspace/workspace-container", () => ({
 }));
 rs.mock("@/core/features/hooks", () => ({
   useScheduledTasksFeature: () => mocks.feature,
+}));
+rs.mock("@/core/auth/AuthProvider", () => ({
+  useAuth: () => ({
+    user: { id: "u-1", system_role: mocks.role, permissions: undefined },
+  }),
 }));
 rs.mock("@/core/models/hooks", () => ({
   useModels: () => ({ models: [], tokenUsageEnabled: false }),
@@ -124,6 +130,7 @@ const detail = () => screen.getByTestId("scheduled-task-detail");
 
 beforeEach(() => {
   mocks.search = "";
+  mocks.role = "admin";
   mocks.feature = {
     available: true,
     running: true,
@@ -143,6 +150,15 @@ afterEach(() => {
 });
 
 describe("ScheduledTasksPage", () => {
+  it("redirects regular users to chats without loading tasks", async () => {
+    mocks.role = "user";
+    renderPage();
+    await waitFor(() =>
+      expect(mocks.replace).toHaveBeenCalledWith("/workspace/chats"),
+    );
+    expect(mocks.fetchTasks).not.toHaveBeenCalled();
+  });
+
   it("keeps a paused task with a null schedule and its healthy sibling visible", async () => {
     mocks.fetchTasks.mockResolvedValue([
       task({

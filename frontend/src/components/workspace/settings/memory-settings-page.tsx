@@ -757,7 +757,7 @@ export function MemorySettingsPage() {
           }
         }}
       >
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>
               {factToEdit ? editFactTitle : addFactTitle}

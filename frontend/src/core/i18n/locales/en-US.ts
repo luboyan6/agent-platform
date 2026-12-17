@@ -2398,8 +2398,7 @@ export const enUS: Translations = {
       title: "Models",
       description:
         "Manage shared models available to users. Models from the server configuration are read-only.",
-      adminOnly:
-        "Only administrators can manage shared models. This feature is unavailable in demos.",
+      adminOnly: "Only administrators can manage shared models.",
       add: "Add model",
       loading: "Loading models…",
       failed: "Could not complete the request.",
@@ -2462,8 +2461,7 @@ export const enUS: Translations = {
       title: "User management",
       description:
         "Assign roles to other users or suspend and restore sign-in. A disabled account is rejected by every authentication surface; its active sessions end immediately.",
-      adminOnly:
-        "Only administrators can manage users. This feature is unavailable in demos.",
+      adminOnly: "Only administrators can manage users.",
       loading: "Loading users…",
       failed: "Failed to load users.",
       reload: "Reload",

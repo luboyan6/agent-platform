@@ -57,20 +57,23 @@ function mountDialog(section?: SettingsSection) {
   );
 }
 
-for (const section of ["users", "channels", "subagents"] as const) {
+for (const section of ["models", "users", "channels", "subagents"] as const) {
   test(`a non-admin \`?settings=${section}\` deep link falls back to the first section`, async () => {
     rs.mocked(useAuth).mockReturnValue(auth("user"));
     mountDialog(section);
+    expect(screen.queryByRole("button", { name: "Models" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Users" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Channels" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Subagents" })).toBeNull();
-    await screen.findByText(enUS.settings.models.adminOnly);
+    await screen.findByText(enUS.settings.account.profileTitle);
+    expect(screen.queryByText(enUS.settings.models.adminOnly)).toBeNull();
     expect(screen.queryByText(enUS.settings.users.adminOnly)).toBeNull();
   });
 }
 
 test("an admin `?settings=users` deep link lands on user management", async () => {
   mountDialog("users");
+  expect(screen.getByRole("button", { name: "Models" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Users" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Channels" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Subagents" })).toBeTruthy();

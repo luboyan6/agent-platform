@@ -20,7 +20,13 @@ import type { AgentThread } from "@/core/threads/types";
 import { useThread } from "./messages/context";
 import { Tooltip } from "./tooltip";
 
-export function ExportTrigger({ threadId }: { threadId: string }) {
+export function ExportTrigger({
+  threadId,
+  createdAt,
+}: {
+  threadId: string;
+  createdAt?: string;
+}) {
   const { t } = useI18n();
   const { thread, isMock } = useThread();
   const [exporting, setExporting] = useState(false);
@@ -45,12 +51,16 @@ export function ExportTrigger({ threadId }: { threadId: string }) {
         }
         const agentThread = {
           thread_id: threadId,
-          updated_at: new Date().toISOString(),
+          created_at: createdAt,
           values: thread.values,
         } as AgentThread;
 
         exportThread(agentThread, exportMessages, format);
-        toast.success(t.common.exportSuccess);
+        toast.success(
+          window.location.protocol === "http:"
+            ? t.common.exportHttpDownload
+            : t.common.exportSuccess,
+        );
       } catch (error) {
         console.error(error);
         toast.error(t.common.exportFailed);
@@ -58,7 +68,7 @@ export function ExportTrigger({ threadId }: { threadId: string }) {
         setExporting(false);
       }
     },
-    [messages, thread.values, threadId, isMock, t],
+    [createdAt, messages, thread.values, threadId, isMock, t],
   );
 
   if (messages.length === 0) {

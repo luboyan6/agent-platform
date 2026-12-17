@@ -1,7 +1,8 @@
 import type { Message } from "@langchain/langgraph-sdk";
-import { describe, expect, it } from "@rstest/core";
+import { describe, expect, it, rs } from "@rstest/core";
 
 import {
+  formatChineseJSONDownload,
   formatThreadAsJSON,
   formatThreadAsMarkdown,
 } from "@/core/threads/export";
@@ -83,7 +84,7 @@ describe("formatThreadAsMarkdown", () => {
     } as Partial<Message>);
     const md = formatThreadAsMarkdown(makeThread(), [message]);
     expect(md).not.toContain("secret chain of thought");
-    expect(md).not.toContain("Thinking");
+    expect(md).not.toContain("思考过程");
   });
 
   it("does not emit tool calls by default", () => {
@@ -91,7 +92,7 @@ describe("formatThreadAsMarkdown", () => {
       tool_calls: [{ id: "1", name: "task", args: { description: "do work" } }],
     } as Partial<Message>);
     const md = formatThreadAsMarkdown(makeThread(), [message]);
-    expect(md).not.toContain("**Tool:**");
+    expect(md).not.toContain("**工具：**");
     expect(md).not.toContain("`task`");
   });
 
@@ -115,7 +116,7 @@ describe("formatThreadAsMarkdown opt-in flags", () => {
       includeReasoning: true,
     });
     expect(md).toContain("step-by-step chain of thought");
-    expect(md).toContain("Thinking");
+    expect(md).toContain("思考过程");
   });
 
   it("emits tool call rows when includeToolCalls is true", () => {
@@ -125,7 +126,7 @@ describe("formatThreadAsMarkdown opt-in flags", () => {
     const md = formatThreadAsMarkdown(makeThread(), [message], {
       includeToolCalls: true,
     });
-    expect(md).toContain("**Tool:**");
+    expect(md).toContain("**工具：**");
     expect(md).toContain("`task`");
   });
 
@@ -360,7 +361,7 @@ it("exports serialized calls as structured calls only when opted in", () => {
   } as unknown as Message;
   expect(
     formatThreadAsMarkdown(makeThread(), [message], { includeToolCalls: true }),
-  ).toContain("- **Tool:** `bash`");
+  ).toContain("- **工具：** `bash`");
   expect(
     JSON.parse(
       formatThreadAsJSON(makeThread(), [message], { includeToolCalls: true }),
@@ -369,4 +370,39 @@ it("exports serialized calls as structured calls only when opted in", () => {
   expect(
     JSON.parse(formatThreadAsJSON(makeThread(), [message])).messages,
   ).toEqual([]);
+});
+
+it("links workspace images and shows the actual creation time", () => {
+  rs.stubGlobal("window", { location: { origin: "http://example.test" } });
+  try {
+    const thread = makeThread();
+    const md = formatThreadAsMarkdown(thread, [
+      ai("![销量](/mnt/user-data/outputs/销量 2024.png)"),
+    ]);
+    expect(md).toContain("*导出时间：");
+    expect(md).toContain(" · 创建时间：");
+    expect(md).toContain(new Date(thread.created_at).toLocaleString("zh-CN"));
+    expect(md).toContain(
+      "http://example.test/api/threads/thread-1/artifacts/mnt/user-data/outputs/%E9%94%80%E9%87%8F%202024.png",
+    );
+    expect(md).not.toContain("](/mnt/");
+    expect(
+      formatThreadAsMarkdown({ ...thread, created_at: "" }, []),
+    ).not.toContain("创建时间");
+  } finally {
+    rs.unstubAllGlobals();
+  }
+});
+
+it("uses Chinese fields and roles for downloaded JSON while preserving message text", () => {
+  const data = JSON.parse(
+    formatChineseJSONDownload(makeThread(), [human("Hello"), ai("你好")]),
+  );
+  expect(data).toMatchObject({
+    对话编号: "thread-1",
+    消息: [
+      { 角色: "用户", 内容: "Hello" },
+      { 角色: "助手", 内容: "你好" },
+    ],
+  });
 });

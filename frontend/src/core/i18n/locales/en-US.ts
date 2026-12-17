@@ -395,7 +395,9 @@ export const enUS: Translations = {
     export: "Export",
     exportAsMarkdown: "Export as Markdown",
     exportAsJSON: "Export as JSON",
-    exportSuccess: "Conversation exported",
+    exportSuccess: "Conversation download requested",
+    exportHttpDownload:
+      "Download requested over HTTP. Check your browser’s downloads and verify the source before choosing Keep if prompted.",
     exportFailed: "Failed to export conversation.",
     regenerate: "Regenerate",
     editAndRerun: "Edit and rerun",

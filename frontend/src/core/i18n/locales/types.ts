@@ -338,6 +338,7 @@ export interface Translations {
     exportAsMarkdown: string;
     exportAsJSON: string;
     exportSuccess: string;
+    exportHttpDownload: string;
     exportFailed: string;
     regenerate: string;
     editAndRerun: string;

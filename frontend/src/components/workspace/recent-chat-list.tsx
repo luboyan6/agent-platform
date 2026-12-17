@@ -206,7 +206,11 @@ export function ThreadSidebarItem({
           return;
         }
         exportThread(thread, messages, format);
-        toast.success(t.common.exportSuccess);
+        toast.success(
+          window.location.protocol === "http:"
+            ? t.common.exportHttpDownload
+            : t.common.exportSuccess,
+        );
       } catch (error) {
         console.error(error);
         toast.error(t.common.exportFailed);

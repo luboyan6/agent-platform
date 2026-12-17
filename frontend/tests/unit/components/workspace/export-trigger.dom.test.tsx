@@ -51,7 +51,7 @@ function page(messages: (typeof latest)[], start: number, next: number | null) {
   });
 }
 async function selectExport(format = enUS.common.exportAsJSON) {
-  render(<ExportTrigger threadId="chat" />);
+  render(<ExportTrigger threadId="chat" createdAt="2024-12-01T00:00:00Z" />);
   fireEvent.keyDown(screen.getByRole("button", { name: enUS.common.export }), {
     key: "Enter",
   });
@@ -79,6 +79,9 @@ test.each([enUS.common.exportAsJSON, enUS.common.exportAsMarkdown])(
       );
     await selectExport(format);
     await waitFor(() => expect(mocks.exportThread).toHaveBeenCalledTimes(1));
+    expect(mocks.exportThread.mock.calls[0]?.[0].created_at).toBe(
+      "2024-12-01T00:00:00Z",
+    );
     expect(mocks.exportThread.mock.calls[0]?.[1].map((m) => m.id)).toEqual([
       "first",
       "answer-1",

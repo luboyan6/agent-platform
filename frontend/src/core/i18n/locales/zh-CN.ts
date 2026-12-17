@@ -374,7 +374,9 @@ export const zhCN: Translations = {
     export: "导出",
     exportAsMarkdown: "导出为 Markdown",
     exportAsJSON: "导出为 JSON",
-    exportSuccess: "对话已导出",
+    exportSuccess: "已发起对话下载",
+    exportHttpDownload:
+      "已发起下载。当前页面使用 HTTP，请查看浏览器下载列表。如需确认，请核对文件来源后再选择保留。",
     exportFailed: "导出对话失败。",
     regenerate: "重新生成",
     editAndRerun: "编辑并重新运行",

@@ -1,5 +1,6 @@
 import type { Message } from "@langchain/langgraph-sdk";
 
+import { resolveMarkdownArtifactURL } from "@/core/artifacts/utils";
 import { getToolCalls } from "@/core/messages/tool-calls";
 
 import {
@@ -59,7 +60,7 @@ function formatMessageContent(message: Message): string {
 
 function formatToolCalls(message: Message): string {
   const calls = getToolCalls(message);
-  return calls.map((call) => `- **Tool:** \`${call.name}\``).join("\n");
+  return calls.map((call) => `- **工具：** \`${call.name}\``).join("\n");
 }
 
 export function formatThreadAsMarkdown(
@@ -67,15 +68,30 @@ export function formatThreadAsMarkdown(
   messages: Message[],
   options: ExportOptions = {},
 ): string {
-  const title = titleOfThread(thread);
-  const createdAt = thread.created_at
-    ? new Date(thread.created_at).toLocaleString()
-    : "Unknown";
+  const title = titleOfThread(thread, "未命名对话");
+  const createdAt = thread.created_at ? new Date(thread.created_at) : undefined;
+  const createdLabel =
+    createdAt && Number.isFinite(createdAt.getTime())
+      ? ` · 创建时间：${createdAt.toLocaleString("zh-CN")}`
+      : "";
+
+  function markdownContent(message: Message) {
+    return formatMessageContent(message).replace(
+      /!\[([^\]\n]*)\]\((\/mnt\/user-data\/(?:[^()\n]|\([^()\n]*\))+)\)/g,
+      (_, alt: string, path: string) => {
+        const url = new URL(
+          resolveMarkdownArtifactURL(path, thread.thread_id),
+          window.location.origin,
+        );
+        return `[${alt || "图片"}](<${url.href}>)（请在已登录的浏览器中打开）`;
+      },
+    );
+  }
 
   const lines: string[] = [
     `# ${title}`,
     "",
-    `*Exported on ${new Date().toLocaleString()} · Created ${createdAt}*`,
+    `*导出时间：${new Date().toLocaleString("zh-CN")}${createdLabel}*`,
     "",
     "---",
     "",
@@ -83,28 +99,28 @@ export function formatThreadAsMarkdown(
 
   for (const message of visibleMessages(messages, options)) {
     if (message.type === "human") {
-      const content = formatMessageContent(message);
+      const content = markdownContent(message);
       if (content) {
-        lines.push(`## 🧑 User`, "", content, "", "---", "");
+        lines.push(`## 🧑 用户`, "", content, "", "---", "");
       }
     } else if (message.type === "ai") {
       const reasoning = options.includeReasoning
         ? extractReasoningContentFromMessage(message)
         : undefined;
-      const content = formatMessageContent(message);
+      const content = markdownContent(message);
       const toolCalls = options.includeToolCalls
         ? formatToolCalls(message)
         : "";
 
       if (!content && !toolCalls && !reasoning) continue;
 
-      lines.push(`## 🤖 Assistant`);
+      lines.push(`## 🤖 助手`);
 
       if (reasoning) {
         lines.push(
           "",
           "<details>",
-          "<summary>Thinking</summary>",
+          "<summary>思考过程</summary>",
           "",
           reasoning,
           "",
@@ -169,12 +185,12 @@ function buildJSONMessage(
   };
 }
 
-export function formatThreadAsJSON(
+function buildExportData(
   thread: AgentThread,
   messages: Message[],
   options: ExportOptions = {},
-): string {
-  const exportData = {
+) {
+  return {
     title: titleOfThread(thread),
     thread_id: thread.thread_id,
     created_at: thread.created_at,
@@ -183,11 +199,48 @@ export function formatThreadAsJSON(
       .map((msg) => buildJSONMessage(msg, options))
       .filter((m): m is JSONExportMessage => m !== null),
   };
-  return JSON.stringify(exportData, null, 2);
+}
+
+export function formatThreadAsJSON(
+  thread: AgentThread,
+  messages: Message[],
+  options: ExportOptions = {},
+): string {
+  return JSON.stringify(buildExportData(thread, messages, options), null, 2);
+}
+
+export function formatChineseJSONDownload(
+  thread: AgentThread,
+  messages: Message[],
+) {
+  const data = buildExportData(thread, messages);
+  const roles = {
+    human: "用户",
+    ai: "助手",
+    system: "系统",
+    tool: "工具",
+    function: "函数",
+    generic: "其他",
+  };
+  return JSON.stringify(
+    {
+      标题: titleOfThread(thread, "未命名对话"),
+      对话编号: data.thread_id,
+      创建时间: data.created_at,
+      导出时间: data.exported_at,
+      消息: data.messages.map(({ id, type, content }) => ({
+        消息编号: id,
+        角色: roles[type],
+        内容: content,
+      })),
+    },
+    null,
+    2,
+  );
 }
 
 function sanitizeFilename(name: string): string {
-  return name.replace(/[^\p{L}\p{N}_\- ]/gu, "").trim() || "conversation";
+  return name.replace(/[^\p{L}\p{N}_\- ]/gu, "").trim() || "对话";
 }
 
 export function downloadAsFile(
@@ -211,13 +264,13 @@ export function exportThreadAsMarkdown(
   messages: Message[],
 ) {
   const markdown = formatThreadAsMarkdown(thread, messages);
-  const filename = `${sanitizeFilename(titleOfThread(thread))}.md`;
+  const filename = `${sanitizeFilename(titleOfThread(thread, "未命名对话"))}.md`;
   downloadAsFile(markdown, filename, "text/markdown;charset=utf-8");
 }
 
 export function exportThreadAsJSON(thread: AgentThread, messages: Message[]) {
-  const json = formatThreadAsJSON(thread, messages);
-  const filename = `${sanitizeFilename(titleOfThread(thread))}.json`;
+  const json = formatChineseJSONDownload(thread, messages);
+  const filename = `${sanitizeFilename(titleOfThread(thread, "未命名对话"))}.json`;
   downloadAsFile(json, filename, "application/json;charset=utf-8");
 }
 

@@ -1,5 +1,14 @@
 # Workspace UI
 
+## Conversation exports
+
+Downloaded Markdown and JSON use Chinese labels and preserve the original message text. JSON downloads use Chinese field names. Extension APIs retain their existing schema.
+
+Markdown exports show the conversation creation time when available. Open
+linked conversation images in a browser signed in to the original workspace.
+The download notification confirms the request only. On HTTP, check the
+browser download list for a confirmation prompt and verify the file source.
+
 ## Token usage dashboard
 
 Open **Token usage** in the workspace sidebar (`/workspace/usage`) to review
